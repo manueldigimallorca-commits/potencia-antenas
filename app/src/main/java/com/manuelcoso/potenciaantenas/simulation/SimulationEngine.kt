@@ -34,6 +34,7 @@ class SimulationEngine {
         38.9450 to 1.3700,
         38.9250 to 1.4050,
         38.9150 to 1.4250,
+        38.9088 to 1.4325, // cierra el circuito en el puerto
     )
 
     private val towers = listOf(

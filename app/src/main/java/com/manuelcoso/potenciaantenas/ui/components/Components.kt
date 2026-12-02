@@ -28,8 +28,8 @@ import java.util.Locale
 
 @Composable
 fun SectionCard(
-    title: String? = null,
     modifier: Modifier = Modifier,
+    title: String? = null,
     content: @Composable () -> Unit,
 ) {
     Card(

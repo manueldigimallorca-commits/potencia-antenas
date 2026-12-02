@@ -153,4 +153,5 @@ app/src/main/java/com/manuelcoso/potenciaantenas/
 
 Todo se guarda en el almacenamiento privado de la app. Las exportaciones solo se
 comparten cuando tú abres el menú de compartir. No hay analítica, publicidad ni
-telemetría.
+telemetría propia. Si tienes activada la copia de seguridad de Android, el
+sistema puede incluir la base de datos en tu copia de Google.

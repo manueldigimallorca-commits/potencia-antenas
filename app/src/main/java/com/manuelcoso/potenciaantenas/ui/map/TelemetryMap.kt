@@ -107,10 +107,18 @@ fun TelemetryMap(
         }
     }
 
-    // Ajuste inicial del mapa: Ibiza si todavía no hay puntos.
-    LaunchedEffect(ready) {
-        if (ready && points.isEmpty()) {
-            map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(38.95, 1.43), 10.0))
+    // Vista inicial: Ibiza si no hay puntos; en detalle, el primer punto de la ruta.
+    LaunchedEffect(ready, follow, points.firstOrNull()?.id) {
+        if (!ready) return@LaunchedEffect
+        val target = if (!follow) current ?: points.firstOrNull() else null
+        when {
+            target != null -> map?.moveCamera(
+                CameraUpdateFactory.newLatLngZoom(LatLng(target.lat, target.lon), 13.5),
+            )
+
+            points.isEmpty() -> map?.moveCamera(
+                CameraUpdateFactory.newLatLngZoom(LatLng(38.95, 1.43), 10.0),
+            )
         }
     }
 
