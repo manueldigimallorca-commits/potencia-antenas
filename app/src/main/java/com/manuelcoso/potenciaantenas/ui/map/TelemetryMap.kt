@@ -1,0 +1,194 @@
+package com.manuelcoso.potenciaantenas.ui.map
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import com.manuelcoso.potenciaantenas.data.local.SampleEntity
+import com.manuelcoso.potenciaantenas.domain.SignalPalette
+import com.manuelcoso.potenciaantenas.domain.SignalThresholds
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+
+private const val OSM_STYLE = """
+{
+  "version": 8,
+  "name": "OSM raster",
+  "sources": {
+    "osm": {
+      "type": "raster",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "maxzoom": 19,
+      "attribution": "© OpenStreetMap contributors"
+    }
+  },
+  "layers": [
+    { "id": "osm", "type": "raster", "source": "osm" }
+  ]
+}
+"""
+
+private const val EMPTY_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
+
+@Composable
+fun TelemetryMap(
+    points: List<SampleEntity>,
+    current: SampleEntity?,
+    follow: Boolean,
+    weakOnly: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val mapView = remember {
+        MapView(context).apply { onCreate(null) }
+    }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    var lastCameraAt by remember { mutableLongStateOf(0L) }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.fillMaxSize(),
+            update = { view ->
+                if (map == null) {
+                    view.getMapAsync { mapLibreMap ->
+                        map = mapLibreMap
+                        mapLibreMap.uiSettings.isAttributionEnabled = false
+                        mapLibreMap.uiSettings.isLogoEnabled = false
+                        mapLibreMap.uiSettings.isCompassEnabled = true
+                        mapLibreMap.setStyle(Style.Builder().fromJson(OSM_STYLE)) { loadedStyle ->
+                            addLayers(loadedStyle)
+                            style = loadedStyle
+                            ready = true
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    LaunchedEffect(points, current, weakOnly, ready, follow) {
+        if (!ready) return@LaunchedEffect
+        val loadedStyle = style ?: return@LaunchedEffect
+        updateSources(loadedStyle, points, current, weakOnly)
+
+        if (follow && current != null) {
+            val now = System.currentTimeMillis()
+            if (now - lastCameraAt > 1500) {
+                lastCameraAt = now
+                map?.animateCamera(
+                    CameraUpdateFactory.newLatLngZoom(LatLng(current.lat, current.lon), 15.5),
+                )
+            }
+        }
+    }
+
+    // Ajuste inicial del mapa: Ibiza si todavía no hay puntos.
+    LaunchedEffect(ready) {
+        if (ready && points.isEmpty()) {
+            map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(38.95, 1.43), 10.0))
+        }
+    }
+
+    DisposableEffect(Unit) {
+        mapView.onStart()
+        mapView.onResume()
+        onDispose {
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+}
+
+private fun addLayers(style: Style) {
+    style.addSource(GeoJsonSource("samples", FeatureCollection.fromJson(EMPTY_COLLECTION)))
+    style.addSource(GeoJsonSource("route", FeatureCollection.fromJson(EMPTY_COLLECTION)))
+    style.addSource(GeoJsonSource("current", FeatureCollection.fromJson(EMPTY_COLLECTION)))
+
+    style.addLayer(
+        LineLayer("route-layer", "route").withProperties(
+            PropertyFactory.lineColor("#1565C0"),
+            PropertyFactory.lineWidth(4f),
+            PropertyFactory.lineOpacity(0.65f),
+            PropertyFactory.lineCap("round"),
+            PropertyFactory.lineJoin("round"),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("samples-layer", "samples").withProperties(
+            PropertyFactory.circleColor(Expression.get("color")),
+            PropertyFactory.circleRadius(6f),
+            PropertyFactory.circleStrokeWidth(1.5f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("current-layer", "current").withProperties(
+            PropertyFactory.circleColor("#0D47A1"),
+            PropertyFactory.circleRadius(8f),
+            PropertyFactory.circleStrokeWidth(3f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+        ),
+    )
+}
+
+private fun updateSources(
+    style: Style,
+    points: List<SampleEntity>,
+    current: SampleEntity?,
+    weakOnly: Boolean,
+) {
+    val visiblePoints = if (weakOnly) {
+        points.filter { SignalThresholds.isWeak(it.rsrpDbm) }
+    } else {
+        points
+    }
+
+    val features = visiblePoints.map { sample ->
+        Feature.fromGeometry(Point.fromLngLat(sample.lon, sample.lat)).apply {
+            addStringProperty("color", SignalPalette.hexForRsrp(sample.rsrpDbm))
+            addNumberProperty("rsrp", sample.rsrpDbm ?: -200)
+            addStringProperty("network", sample.networkType)
+        }
+    }
+    style.getSourceAs<GeoJsonSource>("samples")
+        ?.setGeoJson(FeatureCollection.fromFeatures(features))
+
+    val coordinates = points.map { Point.fromLngLat(it.lon, it.lat) }
+    val route = if (coordinates.size >= 2) {
+        Feature.fromGeometry(LineString.fromLngLats(coordinates))
+    } else {
+        null
+    }
+    style.getSourceAs<GeoJsonSource>("route")
+        ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(route)))
+
+    val currentFeature = current?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+    style.getSourceAs<GeoJsonSource>("current")
+        ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(currentFeature)))
+}

@@ -1,0 +1,99 @@
+name: Build y release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: "21"
+  KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+  KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+  KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+  KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+jobs:
+  build:
+    name: Compilar y publicar APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Asegurar SDK de Android
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0" > /dev/null
+
+      - name: Preparar keystore de firma
+        if: env.KEYSTORE_BASE64 != ''
+        shell: bash
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/release.keystore"
+          echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Aviso si falta la firma
+        if: env.KEYSTORE_BASE64 == ''
+        shell: bash
+        run: |
+          echo "::warning::No hay secretos de firma configurados. El APK se firmará con la clave de debug y las actualizaciones exigirán desinstalar la versión anterior. Consulta docs/GITHUB_SETUP.md."
+
+      - name: Tests unitarios
+        run: bash ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Compilar APK release
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
+        run: bash ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Renombrar APK
+        run: cp app/build/outputs/apk/release/app-release.apk potencia-antenas.apk
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: potencia-antenas-apk
+          path: potencia-antenas.apk
+          if-no-files-found: error
+
+      - name: Publicar en GitHub Releases
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Última versión' }}
+          body: |
+            APK compilado automáticamente por GitHub Actions.
+
+            - commit: `${{ github.sha }}`
+            - versionCode: `${{ github.run_number }}`
+            - descarga directa: https://github.com/${{ github.repository }}/releases/latest/download/potencia-antenas.apk
+
+            Instalación: abre el enlace desde el móvil y acepta instalar desde esa fuente.
+          files: potencia-antenas.apk
+          make_latest: true
+          overwrite_files: true
+          prerelease: false

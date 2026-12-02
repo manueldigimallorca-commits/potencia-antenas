@@ -1,0 +1,49 @@
+# ROL Y OBJETIVO PRINCIPAL
+Actúa como un Arquitecto de Software Senior especializado en Android Nativo (Kotlin), sistemas de telemetría RF/celular y flujos de trabajo automatizados CI/CD con agentes de IA (OpenCode / Claude Code / Codex).
+
+Mi objetivo es crear una **aplicación nativa de Android** para uso personal que mida y mapee en tiempo real la potencia y calidad real de la cobertura móvil **4G LTE y 5G NR (SA/NSA)** mientras me desplazo, pintando los resultados en un mapa interactivo.
+
+No quiero instalar Android Studio ni compilar localmente en mi PC. El flujo de despliegue debe basarse en **GitHub + GitHub Actions**: cada vez que se suba código al repositorio, un workflow debe compilar automáticamente el archivo `.apk` y publicarlo en una URL única/fija de **GitHub Releases** (o enlace directo), de modo que al abrir ese enlace desde el navegador de mi móvil Android pueda descargar e instalar la app directamente.
+
+---
+
+# FASE 1: ENTREVISTA DE CONFIGURACIÓN (OBLIGATORIO ANTES DE ACTUAR)
+Antes de generar archivos, carpetas o código, **hazme todas las preguntas técnicas y de producto que consideres necesarias** para cerrar cualquier ambigüedad sobre:
+1. Preferencias de interfaz, visualización de mapa y exportación de datos (CSV, GeoJSON, historial).
+2. Comportamiento en segundo plano, frecuencia de muestreo (por tiempo o distancia) y gestión de batería.
+3. Configuración de Dual-SIM, operadores y umbrales de señal.
+4. Detalles del repositorio de GitHub (nombre, visibilidad, firma del APK para actualizaciones sin desinstalar).
+5. Preferencias específicas sobre la estructura del *harness* de agentes que voy a usar.
+
+Espera mis respuestas antes de pasar a la Fase 2.
+
+---
+
+# FASE 2: CREACIÓN DEL HARNESS Y ARQUITECTURA DEL PROYECTO
+Una vez respondidas mis preguntas, deberás diseñar y generar la estructura completa del proyecto y su **harness de desarrollo asistido por IA** para que cualquier agente (OpenCode, Claude, Codex) pueda trabajar de forma autónoma y sin errores:
+
+## 1. Archivos del Harness (Contexto, Reglas y Skills)
+Crea un sistema de documentación y reglas estricto en el repositorio que incluya:
+- **`AGENTS.md` (y enlace/copia compatible como `CLAUDE.md`):** Constitución del proyecto con arquitectura obligatoria (MVVM + Jetpack Compose + Clean Architecture), convenciones de código, reglas de manejo de permisos y prohibiciones explícitas.
+- **Carpeta `.opencode/skills/` (o equivalente modular `.ai/skills/`):**
+  - `telephony-rf-scanner.md`: Especificación técnica de `TelephonyManager`, `TelephonyCallback`, extracción de `CellInfoNr` (5G) y `CellInfoLte` (4G), métricas RSRP, RSRQ, RSSNR, PCI, banda/frecuencia y manejo de estados sin señal o Dual-SIM.
+  - `background-location-service.md`: Implementación de `ForegroundService` con notificación persistente, `FusedLocationProviderClient`, wake-locks seguros y optimización de batería en movimiento.
+  - `map-and-storage.md`: Persistencia local con Room (SQLite), esquemas de base de datos, renderizado de rutas/puntos/heatmaps con mapas gratuitos sin API Keys de pago (ej. **OSMdroid / OpenStreetMap** o MapLibre) y exportación de sesiones.
+  - `ci-cd-apk-release.md`: Configuración de Gradle headless, firma automática de APK (usando Keystore en GitHub Secrets para mantener la firma entre versiones) y publicación automática en GitHub Releases.
+- **Configuración de proyecto y entorno:** Archivos de configuración para OpenCode/agentes, `.gitignore` limpio para Android/Gradle, y plantillas de verificación/tests unitarios para validar el parser de señal sin necesidad de hardware físico.
+
+## 2. Requisitos Técnicos No Negociables de la App
+- **Lenguaje y UI:** 100% Kotlin + Jetpack Compose (Material 3), minSdk 29 (Android 10) o superior para soporte completo de APIs 5G NR (`CellInfoNr`).
+- **Permisos críticos bien gestionados:** Flujo elegante en UI para solicitar `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `READ_PHONE_STATE`, `FOREGROUND_SERVICE_LOCATION` y `POST_NOTIFICATIONS`.
+- **Mapas sin fricción:** Cero dependencias de Google Maps SDK que requieran tarjeta de crédito o facturación en Google Cloud; usar soluciones abiertas (OSMdroid / MapLibre) con soporte de caché offline.
+- **Escala estándar de color por RSRP (dBm):**
+  - Excelente: `>= -80 dBm`
+  - Buena: `-81 a -95 dBm`
+  - Regular / Pobre: `-96 a -110 dBm`
+  - Crítica / Sin cobertura: `< -110 dBm`
+- **Pipeline GitHub Actions (`.github/workflows/build-release.yml`):** Debe compilar el APK en cada push a `main` (o mediante tag/dispatch), firmar el APK para permitir actualizaciones encima de la versión instalada sin perder datos, y dejar el `.apk` accesible en una URL predecible y directa para descarga móvil.
+
+---
+
+# INSTRUCCIÓN DE INICIO
+Confirma que has entendido toda la arquitectura y **comienza ahora mismo con la Fase 1 haciéndome las preguntas necesarias** para configurar el harness y el proyecto a mi medida.

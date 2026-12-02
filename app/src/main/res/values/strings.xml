@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Potencia Antenas</string>
+
+    <!-- Notificación -->
+    <string name="notif_channel_name">Grabación de cobertura</string>
+    <string name="notif_channel_desc">Notificación permanente mientras se registra la cobertura.</string>
+    <string name="notif_title">Grabando cobertura</string>
+    <string name="notif_text">%1$s · %2$d muestras</string>
+    <string name="notif_waiting">Esperando GPS…</string>
+    <string name="notif_stop">Detener</string>
+
+    <!-- Permisos -->
+    <string name="perm_title">Permisos necesarios</string>
+    <string name="perm_body">Para medir la cobertura necesito ubicación precisa, estado del teléfono y notificaciones. Sin ellos Android no permite leer la celda ni grabar en segundo plano.</string>
+    <string name="perm_location">Ubicación precisa</string>
+    <string name="perm_location_desc">Asocia cada muestra a un punto del mapa. Elige «Precisión exacta» en el diálogo de Android.</string>
+    <string name="perm_phone">Estado del teléfono</string>
+    <string name="perm_phone_desc">Permite leer la celda, la banda y el operador (Digi).</string>
+    <string name="perm_notifications">Notificaciones</string>
+    <string name="perm_notifications_desc">Mantiene visible la grabación en segundo plano.</string>
+    <string name="perm_grant">Conceder permisos</string>
+    <string name="perm_open_settings">Abrir ajustes de la app</string>
+    <string name="perm_granted">Concedido</string>
+    <string name="perm_denied">Algunos permisos siguen denegados. Ábrelos en Ajustes para poder medir.</string>
+    <string name="perm_state_denied">Denegado</string>
+    <string name="perm_notification_optional">Las notificaciones son opcionales, pero sin ellas no verás el estado de la grabación.</string>
+
+    <!-- En vivo -->
+    <string name="live_title">Mapa en vivo</string>
+    <string name="live_start">Iniciar grabación</string>
+    <string name="live_stop">Detener</string>
+    <string name="live_running">Grabando</string>
+    <string name="live_stopped">Detenida</string>
+    <string name="live_searching_gps">Buscando GPS…</string>
+    <string name="live_samples">Muestras</string>
+    <string name="live_distance">Distancia</string>
+    <string name="live_duration">Duración</string>
+    <string name="live_no_radio">Sin datos de radio</string>
+    <string name="live_weak_only">Solo zonas débiles</string>
+    <string name="live_center">Centrar</string>
+    <string name="live_attribution">© OpenStreetMap contributors</string>
+    <string name="live_rsrp">RSRP</string>
+    <string name="live_rsrq">RSRQ</string>
+    <string name="live_sinr">SINR</string>
+    <string name="live_band">Banda</string>
+    <string name="live_pci">PCI</string>
+    <string name="live_operator">Operador</string>
+    <string name="live_sim">SIM</string>
+    <string name="live_net">Red</string>
+    <string name="live_simulation_chip">SIMULACIÓN</string>
+    <string name="live_waiting_fix">Aún sin posición. Sal al exterior para que el GPS fije.</string>
+    <string name="live_idle_hint">Pulsa «Iniciar grabación» y empieza a moverte. Se guarda una muestra al cumplirse el intervalo y la distancia configurados.</string>
+    <string name="live_start_error">No se pudo iniciar la grabación.</string>
+
+    <string name="net_lte">4G LTE</string>
+    <string name="net_nr_sa">5G SA</string>
+    <string name="net_nr_nsa">5G NSA</string>
+    <string name="net_unknown">Desconocida</string>
+
+    <string name="quality_excellent">Excelente</string>
+    <string name="quality_good">Buena</string>
+    <string name="quality_fair">Regular</string>
+    <string name="quality_critical">Crítica</string>
+    <string name="quality_unknown">Sin datos</string>
+
+    <!-- Sesiones -->
+    <string name="sessions_title">Sesiones</string>
+    <string name="sessions_empty_title">Todavía no hay rutas</string>
+    <string name="sessions_empty_body">Inicia una grabación en el mapa y aquí aparecerán tus recorridos con sus estadísticas.</string>
+    <string name="sessions_samples">%1$d muestras</string>
+    <string name="sessions_distance">%1$s km</string>
+    <string name="sessions_weak">%1$.0f%% zonas débiles</string>
+    <string name="sessions_avg_rsrp">Media %1$d dBm</string>
+    <string name="sessions_delete_title">¿Eliminar sesión?</string>
+    <string name="sessions_delete_body">Se borrarán la ruta y todas sus muestras. No se puede deshacer.</string>
+    <string name="sessions_delete">Eliminar</string>
+
+    <!-- Detalle -->
+    <string name="detail_title">Detalle de la sesión</string>
+    <string name="detail_summary">Resumen</string>
+    <string name="detail_samples">Muestras</string>
+    <string name="detail_duration">Duración</string>
+    <string name="detail_distance">Distancia</string>
+    <string name="detail_avg">RSRP medio</string>
+    <string name="detail_min">RSRP mínimo</string>
+    <string name="detail_max">RSRP máximo</string>
+    <string name="detail_weak_pct">Zonas débiles</string>
+    <string name="detail_nr">Muestras 5G</string>
+    <string name="detail_lte">Muestras 4G</string>
+    <string name="detail_operators">Operadores</string>
+    <string name="detail_distribution">Distribución por calidad</string>
+    <string name="detail_worst">Peores puntos</string>
+    <string name="detail_worst_hint">Ordenados de peor a mejor RSRP.</string>
+    <string name="detail_export">Exportar</string>
+    <string name="detail_map">Recorrido</string>
+    <string name="detail_no_samples">Esta sesión no tiene muestras.</string>
+
+    <!-- Exportación -->
+    <string name="export_csv">CSV</string>
+    <string name="export_geojson">GeoJSON</string>
+    <string name="export_html">Informe HTML</string>
+    <string name="share">Compartir</string>
+    <string name="share_title">Compartir sesión</string>
+    <string name="export_error">No se pudo generar el archivo.</string>
+    <string name="export_subject">Sesión de cobertura %1$s</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_sampling">Muestreo</string>
+    <string name="settings_interval">Intervalo de tiempo</string>
+    <string name="settings_interval_desc">Tiempo mínimo entre muestras. Más intervalo = menos batería y menos detalle.</string>
+    <string name="settings_distance">Distancia mínima</string>
+    <string name="settings_distance_desc">No se guarda una muestra hasta haberse movido esta distancia (además del intervalo).</string>
+    <string name="settings_simulation">Modo simulación</string>
+    <string name="settings_simulation_desc">Genera una ruta ficticia por Ibiza con señal variable. Útil para probar sin moverte. No usa GPS ni telefonía.</string>
+    <string name="settings_operator">Operador preferido</string>
+    <string name="settings_operator_desc">Si tienes varias SIM, se prioriza la que contenga este texto (por ejemplo, Digi). Déjalo vacío para usar la señal más fuerte.</string>
+    <string name="settings_permissions">Permisos</string>
+    <string name="settings_permissions_desc">Estado actual de los permisos que necesita la app.</string>
+    <string name="settings_open_settings">Abrir ajustes del sistema</string>
+    <string name="settings_data">Datos</string>
+    <string name="settings_delete_all">Borrar todas las sesiones</string>
+    <string name="settings_delete_all_title">¿Borrar todos los datos?</string>
+    <string name="settings_delete_all_body">Se eliminarán todas las rutas y muestras guardadas. No se puede deshacer.</string>
+    <string name="settings_version">Versión %1$s</string>
+    <string name="settings_about">Acerca de</string>
+    <string name="settings_about_body">App personal para mapear la cobertura de Digi en Ibiza. Los datos se guardan solo en este móvil; las exportaciones se comparten cuando tú quieras. No se envía nada a ningún servidor.</string>
+
+    <!-- Comunes -->
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_delete">Borrar</string>
+    <string name="common_close">Cerrar</string>
+    <string name="common_back">Volver</string>
+    <string name="common_unknown">—</string>
+    <string name="common_seconds">%1$d s</string>
+    <string name="common_meters">%1$d m</string>
+    <string name="common_km">%1$.1f km</string>
+    <string name="common_na">Sin datos</string>
+    <string name="session_name_format">Ruta %1$s</string>
+    <string name="settings_applies_next">Los cambios se aplican a la siguiente grabación.</string>
+</resources>
