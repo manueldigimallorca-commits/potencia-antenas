@@ -2,7 +2,8 @@
 
 App Android personal para **mapear la cobertura real de Digi en Ibiza** mientras
 conduces: registra RSRP/RSRQ/SINR de 4G LTE y 5G NR (SA/NSA), los pinta en un
-mapa de OpenStreetMap y exporta la sesión a CSV, GeoJSON o un informe HTML.
+mapa vectorial y exporta la sesión a CSV, GeoJSON, un mapa HTML interactivo o un
+informe PDF.
 
 Sin backend, sin cuentas, sin Google Maps y sin compilar en tu PC: GitHub Actions
 genera el APK firmado y lo deja en una URL fija de Releases.
@@ -14,12 +15,14 @@ genera el APK firmado y lo deja en una URL fija de Releases.
 - **Muestreo configurable** cada 1–10 s y con una distancia mínima de 0–100 m.
 - **Lectura de la celda real**: RSRP, RSRQ, SINR/RSSNR, nivel, PCI,
   EARFCN/NR-ARFCN, banda (B3, B20, B28, n78…), operador y SIM.
-- **Mapa en vivo** con puntos coloreados por calidad y filtro "solo zonas
-  débiles".
+- **Mapa vectorial** (OpenFreeMap Liberty, sin API key) con aspecto de Google
+  Maps, puntos coloreados por calidad, filtro "solo zonas débiles" y **capa de
+  satélite opcional**.
 - **Dual-SIM**: prioriza la SIM cuyo operador contenga "Digi" (configurable).
 - **Historial de rutas** con distancia, RSRP medio/mínimo, % de zonas débiles y
   distribución por calidad.
-- **Exportación** CSV, GeoJSON e informe HTML autocontenido para compartir.
+- **Exportación** CSV, GeoJSON, mapa HTML interactivo (ruta, filtros y tabla de
+  peores puntos) e informe PDF con mapa estático, listo para WhatsApp.
 - **Modo simulación**: ruta ficticia por Ibiza para probar sin moverte.
 
 Escala RSRP:
@@ -79,7 +82,8 @@ Resumen:
 3. En **Mapa en vivo** pulsa **Iniciar grabación** y empieza a conducir.
 4. Al terminar, pulsa **Detener**. La ruta aparece en **Sesiones**.
 5. Abre una sesión para ver el mapa, estadísticas y los peores puntos; usa
-   **Exportar** para compartir CSV/GeoJSON/HTML.
+   **Exportar** para compartir CSV/GeoJSON, **Mapa HTML** (interactivo) o
+   **Informe PDF** (para WhatsApp o correo).
 
 Consejos:
 
@@ -102,7 +106,11 @@ UI (Compose) → ViewModel → SessionRepository → Room
 ```
 
 - Sin Google Play Services: la ubicación usa `LocationManager` del sistema.
-- Mapas: MapLibre Native con tiles ráster de OpenStreetMap (sin API key).
+- Mapas: MapLibre Native con estilo vectorial **OpenFreeMap Liberty** y capa de
+  satélite **Esri World Imagery** opcional. Ninguno necesita API key.
+- Los informes HTML usan **MapLibre GL JS** (BSD-3-Clause) incrustado en el APK:
+  el archivo compartido funciona sin CDN, solo pide teselas al abrirlo.
+- El PDF se compone en el móvil con el mapa estático generado por MapLibre.
 - Persistencia: Room (sesiones + muestras crudas) y DataStore (ajustes).
 - Agregación al vuelo con `SessionStats`; nada de datos derivados obsoletos.
 - La app **no envía datos a ningún servidor**.
@@ -130,8 +138,9 @@ Documentación para agentes:
 - **5G NSA**: algunos fabricantes no exponen `CellInfoNr` aunque el icono 5G
   aparezca. La app mostrará LTE en esos casos; no inventa métricas.
 - No se puede leer la potencia de transmisión del móvil (Android no lo permite).
-- Los tiles de OSM no se pueden descargar en masa (política de uso). MapLibre
-  cachea lo visitado.
+- El mapa necesita internet para las teselas (OpenFreeMap o satélite Esri). Los
+  datos se graban igualmente sin conexión; el mapa aparecerá en blanco.
+- No se descargan mapas offline en masa; MapLibre cachea solo lo visitado.
 - El APK se actualiza manualmente desde Releases; Play Protect avisará.
 - La detección SA/NSA es heurística (NR + LTE ⇒ NSA).
 
@@ -145,7 +154,7 @@ app/src/main/java/com/manuelcoso/potenciaantenas/
   location/    LocationManager del framework
   service/     foreground service + estado compartido
   simulation/  ruta ficticia de Ibiza
-  export/      CSV, GeoJSON, HTML
+  export/      CSV, GeoJSON, HTML interactivo, PDF
   ui/          pantallas Compose y mapa MapLibre
 ```
 

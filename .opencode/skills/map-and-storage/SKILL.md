@@ -1,6 +1,6 @@
 ---
 name: Mapa y almacenamiento
-description: Room, DataStore, MapLibre con tiles OSM, capas de puntos/ruta, downsample y exportación CSV/GeoJSON/HTML
+description: Room, DataStore, MapLibre con OpenFreeMap Liberty y satélite opcional, capas de puntos/ruta, downsample y exportación CSV/GeoJSON/HTML/PDF
 ---
 
 # Mapa y almacenamiento
@@ -29,13 +29,21 @@ peores puntos. Es Kotlin puro y tiene tests.
 ## Mapa
 
 - `ui/map/TelemetryMap.kt` con `AndroidView(MapView)`.
-- Estilo JSON incrustado con fuente ráster `https://tile.openstreetmap.org/{z}/{x}/{y}.png`.
-- Capas: `route-layer` (línea), `samples-layer` (círculos con color por RSRP) y
-  `current-layer` (posición actual).
+- Estilo **vectorial** `https://tiles.openfreemap.org/styles/liberty`
+  (OpenFreeMap, gratuito y sin API key). No volver a las teselas ráster de OSM:
+  el aspecto es mucho peor.
+- Capa de satélite opcional con Esri World Imagery:
+  `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`.
+  Se añade con `RasterLayer` **debajo** de la primera `SymbolLayer` del estilo
+  para que las etiquetas y escudos sigan visibles; empieza en `NONE`.
+- Capas propias: `route-layer` (línea), `samples-layer` (círculos con color por
+  RSRP), `current-layer` (posición actual) y `satellite-layer`.
 - El color se calcula en Kotlin (`SignalPalette`) y se pasa como propiedad
   `color`; no usar expresiones complejas de MapLibre.
-- Filtro "solo zonas débiles": `setFilter(lte(rsrp, -95))`.
-- Atribución visible obligatoria.
+- El filtro "solo zonas débiles" se aplica en Kotlin al construir el GeoJSON (la
+  versión 11.8 ya no expone `Layer.setFilter` en la API pública).
+- Atribución visible obligatoria: `map_attribution_vector` /
+  `map_attribution_satellite` en `strings.xml`.
 
 ### Ciclo de vida
 
@@ -53,9 +61,19 @@ No reconstruir GeoJSON con más puntos de los necesarios.
 `export/Formatters.kt`:
 - CSV: cabecera fija, `Locale.US`, escape de comas/comillas.
 - GeoJSON: FeatureCollection con propiedades (`rsrp_dbm`, `quality`, `band`...).
-- HTML: informe autocontenido con resumen, distribución y peores puntos.
+- HTML interactivo (`InteractiveHtmlFormatter`): MapLibre GL JS + estilo Liberty
+  incrustados en el archivo, datos en JSON, filtros por calidad/red, capa de
+  satélite, popups y tabla de peores puntos. Los assets viven en
+  `app/src/main/assets/maplibre/` (BSD-3-Clause).
+- PDF (`PdfReportBuilder`): A4 con mapa estático generado con `MapSnapshotter`
+  (Liberty), ruta y puntos dibujados con `pixelForLatLng`, resumen, distribución
+  y peores puntos. Si no hay red, genera el informe con un mapa esquemático.
+
+`MapBounds` calcula el recuadro geográfico con padding y tiene tests. Se usa en
+el HTML y en el PDF.
 
 `ExportManager` escribe en `cacheDir/exports` y comparte con `FileProvider`
 (autoridad `${applicationId}.fileprovider`, paths en `res/xml/file_paths.xml`).
 
 Nunca renombrar columnas existentes del CSV sin actualizar tests y documentar.
+Las plantillas HTML/PDF deben escapar nombres y operadores.

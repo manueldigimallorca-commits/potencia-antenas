@@ -14,12 +14,16 @@ enum class ExportFormat(val extension: String, val mimeType: String) {
     CSV("csv", "text/csv"),
     GEOJSON("geojson", "application/geo+json"),
     HTML("html", "text/html"),
+    PDF("pdf", "application/pdf"),
 }
 
 class ExportManager(
     private val context: Context,
     private val repository: SessionRepository,
 ) {
+
+    private val maplibreJs: String by lazy { readAsset("maplibre/maplibre-gl.js") }
+    private val maplibreCss: String by lazy { readAsset("maplibre/maplibre-gl.css") }
 
     suspend fun export(sessionId: Long, format: ExportFormat): File {
         val session = repository.getSession(sessionId)
@@ -29,15 +33,34 @@ class ExportManager(
         val endedAt = session.endedAt ?: samples.lastOrNull()?.timestampMs ?: startedAt
         val stats = SessionStats.from(samples, startedAt, endedAt)
 
-        val content = when (format) {
-            ExportFormat.CSV -> CsvFormatter.build(samples)
-            ExportFormat.GEOJSON -> GeoJsonFormatter.build(session, samples)
-            ExportFormat.HTML -> HtmlReportFormatter.build(session, stats, samples)
-        }
-
         val directory = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(directory, fileName(session.name, startedAt, format))
-        file.writeText(content, Charsets.UTF_8)
+
+        when (format) {
+            ExportFormat.CSV -> file.writeText(CsvFormatter.build(samples), Charsets.UTF_8)
+            ExportFormat.GEOJSON -> file.writeText(
+                GeoJsonFormatter.build(session, samples),
+                Charsets.UTF_8,
+            )
+
+            ExportFormat.HTML -> file.writeText(
+                InteractiveHtmlFormatter.build(
+                    session = session,
+                    stats = stats,
+                    samples = samples,
+                    maplibreJs = maplibreJs,
+                    maplibreCss = maplibreCss,
+                ),
+                Charsets.UTF_8,
+            )
+
+            ExportFormat.PDF -> PdfReportBuilder(context).write(
+                session = session,
+                stats = stats,
+                samples = samples,
+                target = file,
+            )
+        }
         return file
     }
 
@@ -46,6 +69,9 @@ class ExportManager(
         context.packageName + ".fileprovider",
         file,
     )
+
+    private fun readAsset(path: String): String =
+        context.assets.open(path).bufferedReader().use { it.readText() }
 
     private fun fileName(sessionName: String, startedAt: Long, format: ExportFormat): String {
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")

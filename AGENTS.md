@@ -9,7 +9,7 @@ Codex) que trabaje en este repositorio. Léelo entero antes de tocar código.
 App Android nativa de uso personal para medir y mapear la cobertura móvil real
 (4G LTE y 5G NR SA/NSA) de **Digi en Ibiza** mientras se conduce. Registra
 muestras geolocalizadas de RSRP/RSRQ/SINR, las pinta en un mapa abierto y las
-exporta a CSV, GeoJSON e informe HTML.
+exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
 
 - No hay backend. Todo se guarda en el móvil.
 - No se compila en local: GitHub Actions compila, firma y publica el APK.
@@ -23,7 +23,7 @@ exporta a CSV, GeoJSON e informe HTML.
 | UI | Jetpack Compose + Material 3 |
 | Arquitectura | MVVM + Clean ligera (UI → ViewModel → repositorio → Room) |
 | Persistencia | Room 2.6.1 (KSP) + DataStore Preferences |
-| Mapas | MapLibre Native 11.8.0 con tiles ráster de OpenStreetMap |
+| Mapas | MapLibre Native 11.8.0 + OpenFreeMap Liberty (vectorial) y satélite Esri opcional |
 | Ubicación | `LocationManager` del framework (sin Google Play Services) |
 | Telefonía | `TelephonyManager` + `TelephonyCallback` (API 31+) |
 | minSdk / targetSdk | 31 / 35 |
@@ -47,7 +47,8 @@ exporta a CSV, GeoJSON e informe HTML.
    `ForegroundService` de tipo `location` no lo necesita.
 8. **Sin dependencias de Google Play Services, Firebase ni Google Maps.** El
    móvil debe funcionar aunque no tenga servicios de Google.
-9. **Sin API keys ni facturación.** Mapas con OSM/MapLibre.
+9. **Sin API keys ni facturación.** Mapas con OpenFreeMap/MapLibre y satélite
+   Esri sin clave; el HTML usa MapLibre GL JS incrustado.
 
 ## 4. Convenciones de código
 
@@ -92,20 +93,28 @@ exporta a CSV, GeoJSON e informe HTML.
 
 ## 7. Reglas de mapas y datos
 
-- Estilo OSM incrustado en `TelemetryMap.kt` (sin fichero remoto ni API key).
-- Atribución "© OpenStreetMap contributors" visible en la UI.
-- No descargar tiles en masa ni implementar descargas offline automáticas: la
-  política de OSM no lo permite.
+- Estilo vectorial `https://tiles.openfreemap.org/styles/liberty` en
+  `TelemetryMap.kt` y en el PDF. La capa de satélite usa
+  `server.arcgisonline.com/.../World_Imagery` y se inserta **debajo** de la
+  primera capa de símbolos para conservar las etiquetas.
+- Atribución visible obligatoria: "© OpenStreetMap · OpenFreeMap · OpenMapTiles"
+  (y añadir "© Esri, Maxar" cuando el satélite está activo). Los textos están en
+  `strings.xml` (`map_attribution_*`).
+- Los assets de MapLibre GL JS viven en `app/src/main/assets/maplibre/` y se
+  incrustan en el HTML. Se conserva su licencia BSD-3-Clause.
+- No descargar teselas en masa ni implementar mapas offline automáticos.
 - Limitar los puntos dibujados con `downsample` (máx. 2.000 en vivo, 3.000 en
   detalle).
 - Exportaciones a `cacheDir/exports` y compartir con `FileProvider`. No pedir
   permiso de almacenamiento.
+- Formatos: CSV y GeoJSON (datos), HTML interactivo (mapa + informe) y PDF A4
+  (mapa estático + resumen + peores puntos).
 
 ## 8. Tests y calidad
 
 - Todo cálculo puro debe tener test unitario JVM (JUnit 4).
 - Tests obligatorios al tocar: umbrales, bandas, Geo, `SessionStats`,
-  formateadores CSV/GeoJSON/HTML.
+  formateadores CSV/GeoJSON/HTML, `MapBounds` e informe interactivo.
 - No hay tests instrumentados en CI (no hay emulador ni hardware).
 - Antes de dar por terminado un cambio: `./gradlew testDebugUnitTest` en verde y
   `./gradlew assembleRelease` compila.
@@ -122,7 +131,7 @@ exporta a CSV, GeoJSON e informe HTML.
 - ❌ Desactivar tests o el workflow para "que pase".
 - ❌ Introducir `Thread.sleep`, polling agresivo o bucles sin `delay` en el
   servicio.
-- ❌ Enviar datos a Internet (la app solo descarga tiles de OSM).
+- ❌ Enviar datos a Internet (la app solo descarga teselas del mapa).
 
 ## 10. Flujo de trabajo para agentes
 
@@ -152,7 +161,7 @@ app/src/main/java/com/manuelcoso/potenciaantenas/
 ├── location/                    # LocationTracker (framework)
 ├── service/                     # TrackingService (FGS) + TrackingController
 ├── simulation/                  # ruta ficticia de Ibiza
-├── export/                      # CSV, GeoJSON, informe HTML, ExportManager
+├── export/                      # CSV, GeoJSON, HTML interactivo, PDF, ExportManager
 └── ui/                          # Compose: live, sessions, settings, map, theme
 ```
 
@@ -160,6 +169,7 @@ app/src/main/java/com/manuelcoso/potenciaantenas/
 
 - Fabricantes que no exponen `CellInfoNr` en NSA: la app mostrará LTE.
 - La potencia de transmisión del móvil no es accesible desde Android.
-- OSM no permite descargas masivas de tiles: solo caché normal de MapLibre.
+- OpenFreeMap/Esri no permiten descargas masivas de teselas: solo caché normal
+  de MapLibre. El mapa en vivo y los informes necesitan internet para el fondo.
 - El APK se instala manualmente: Play Protect avisará y las actualizaciones se
   descargan de nuevo desde Releases.

@@ -159,6 +159,13 @@ fun SessionDetailScreen(
                                 export(ExportFormat.HTML)
                             },
                         )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.export_pdf)) },
+                            onClick = {
+                                menuOpen = false
+                                export(ExportFormat.PDF)
+                            },
+                        )
                     }
                 }
                 IconButton(onClick = { confirmDelete = true }, enabled = session?.isOpen == false) {
@@ -200,12 +207,6 @@ fun SessionDetailScreen(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                        Text(
-                            text = stringResource(R.string.live_attribution),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
                     }
                 }
 

@@ -40,6 +40,10 @@
     <string name="live_weak_only">Solo zonas débiles</string>
     <string name="live_center">Centrar</string>
     <string name="live_attribution">© OpenStreetMap contributors</string>
+    <string name="map_attribution_vector">© OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
+    <string name="map_attribution_satellite">© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
+    <string name="map_basemap_street">Mapa</string>
+    <string name="map_basemap_satellite">Satélite</string>
     <string name="live_rsrp">RSRP</string>
     <string name="live_rsrq">RSRQ</string>
     <string name="live_sinr">SINR</string>
@@ -99,7 +103,8 @@
     <!-- Exportación -->
     <string name="export_csv">CSV</string>
     <string name="export_geojson">GeoJSON</string>
-    <string name="export_html">Informe HTML</string>
+    <string name="export_html">Mapa HTML</string>
+    <string name="export_pdf">Informe PDF</string>
     <string name="share">Compartir</string>
     <string name="share_title">Compartir sesión</string>
     <string name="export_error">No se pudo generar el archivo.</string>

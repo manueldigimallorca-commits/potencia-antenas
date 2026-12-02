@@ -126,20 +126,6 @@ fun LiveScreen(viewModel: LiveViewModel) {
                 )
             }
 
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(8.dp),
-                color = Color.Black.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(6.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.live_attribution),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                )
-            }
         }
 
         ControlPanel(

@@ -41,12 +41,34 @@ agrega al final y se actualiza este documento y los tests.
 Se puede abrir en [geojson.io](https://geojson.io), QGIS o kepler.gl. Los puntos
 están coloreados por `quality` si se usa una capa con estilo por atributo.
 
-## Informe HTML
+## Mapa HTML interactivo
 
-Archivo autocontenido (CSS incluido, sin JavaScript ni recursos externos):
+Un solo archivo `.html` con todo incrustado (MapLibre GL JS, CSS y las muestras
+en JSON). Al abrirlo en un navegador:
 
-- resumen: muestras, distancia, RSRP medio/mínimo, % de zonas débiles;
-- distribución por calidad con barras;
-- tabla de los 40 peores puntos con enlace a OpenStreetMap.
+- mapa vectorial OpenFreeMap Liberty con zoom y arrastre;
+- ruta y puntos coloreados por RSRP;
+- popup por punto: hora, RSRP, RSRQ, SINR, banda, red, PCI y operador;
+- filtros por calidad y por 4G/5G, y casilla "Solo zonas débiles";
+- botón **Satélite** (Esri World Imagery) y **Centrar ruta**;
+- resumen (muestras, distancia, duración, RSRP medio/mínimo, % débil) y tabla de
+  los 30 peores puntos.
 
-Se puede abrir sin conexión y compartir por correo o mensajería.
+No necesita CDN ni cuenta: el JavaScript va dentro del archivo. Solo las teselas
+del mapa se descargan al abrirlo, así que **necesita internet**; los datos y el
+informe siguen visibles sin conexión. Atribución: © OpenStreetMap · OpenFreeMap ·
+OpenMapTiles (y © Esri, Maxar con satélite).
+
+## Informe PDF
+
+PDF A4 generado en el móvil, pensado para enviar por WhatsApp o correo:
+
+- página 1: cabecera, mapa estático de la ruta (estilo Liberty) con puntos
+  coloreados, resumen y distribución por calidad con barras;
+- página 2: tabla de los 30 peores puntos (hora, RSRP, banda, red, calidad y
+  posición).
+
+El mapa se genera con `MapSnapshotter`; si no hay conexión al crearlo, el PDF
+sale igualmente con un recuadro "Mapa no disponible" y el resto de datos.
+Atribución incluida bajo el mapa.
+
