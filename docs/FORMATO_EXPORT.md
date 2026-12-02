@@ -47,9 +47,10 @@ Un solo archivo `.html` con todo incrustado (MapLibre GL JS, CSS y las muestras
 en JSON). Al abrirlo en un navegador:
 
 - mapa vectorial OpenFreeMap Liberty con zoom y arrastre;
-- ruta y puntos coloreados por RSRP;
+- ruta como **línea coloreada por calidad** (sin bolitas) y puntos opcionales
+  pequeños, sin borde;
 - popup por punto: hora, RSRP, RSRQ, SINR, banda, red, PCI y operador;
-- filtros por calidad y por 4G/5G, y casilla "Solo zonas débiles";
+- casilla "Solo zonas débiles" y "Mostrar puntos" (desactivada por defecto);
 - botón **Satélite** (Esri World Imagery) y **Centrar ruta**;
 - resumen (muestras, distancia, duración, RSRP medio/mínimo, % débil) y tabla de
   los 30 peores puntos.
@@ -63,8 +64,9 @@ OpenMapTiles (y © Esri, Maxar con satélite).
 
 PDF A4 generado en el móvil, pensado para enviar por WhatsApp o correo:
 
-- página 1: cabecera, mapa estático de la ruta (estilo Liberty) con puntos
-  coloreados, resumen y distribución por calidad con barras;
+- página 1: cabecera, mapa estático de la ruta (estilo Liberty) con la **ruta
+  coloreada por calidad** (sin puntos), resumen y distribución por calidad con
+  barras;
 - página 2: tabla de los 30 peores puntos (hora, RSRP, banda, red, calidad y
   posición).
 

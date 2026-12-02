@@ -36,8 +36,12 @@ peores puntos. Es Kotlin puro y tiene tests.
   `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`.
   Se añade con `RasterLayer` **debajo** de la primera `SymbolLayer` del estilo
   para que las etiquetas y escudos sigan visibles; empieza en `NONE`.
-- Capas propias: `route-layer` (línea), `samples-layer` (círculos con color por
-  RSRP), `current-layer` (posición actual) y `satellite-layer`.
+- Capas propias: `route-segments-layer` (línea coloreada por calidad),
+  `samples-layer` (puntos opcionales, sin borde, ocultos por defecto),
+  `current-layer` (posición actual) y `satellite-layer`.
+- La ruta se construye con `RouteSegments` (suavizado de RSRP y cortes en huecos
+  de GPS). No dibujar miles de círculos con contorno: se ve como "cuentas de
+  collar".
 - El color se calcula en Kotlin (`SignalPalette`) y se pasa como propiedad
   `color`; no usar expresiones complejas de MapLibre.
 - El filtro "solo zonas débiles" se aplica en Kotlin al construir el GeoJSON (la

@@ -16,8 +16,9 @@ genera el APK firmado y lo deja en una URL fija de Releases.
 - **Lectura de la celda real**: RSRP, RSRQ, SINR/RSSNR, nivel, PCI,
   EARFCN/NR-ARFCN, banda (B3, B20, B28, n78…), operador y SIM.
 - **Mapa vectorial** (OpenFreeMap Liberty, sin API key) con aspecto de Google
-  Maps, puntos coloreados por calidad, filtro "solo zonas débiles" y **capa de
-  satélite opcional**.
+  Maps. La ruta se pinta como una **línea continua coloreada por calidad** (sin
+  bolitas), con filtro "solo zonas débiles", **puntos opcionales** y **capa de
+  satélite**.
 - **Dual-SIM**: prioriza la SIM cuyo operador contenga "Digi" (configurable).
 - **Historial de rutas** con distancia, RSRP medio/mínimo, % de zonas débiles y
   distribución por calidad.

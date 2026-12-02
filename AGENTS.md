@@ -97,6 +97,10 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
   `TelemetryMap.kt` y en el PDF. La capa de satélite usa
   `server.arcgisonline.com/.../World_Imagery` y se inserta **debajo** de la
   primera capa de símbolos para conservar las etiquetas.
+- La ruta se dibuja como **línea segmentada coloreada por RSRP**
+  (`data/analytics/RouteSegments.kt`), con suavizado y cortes en huecos de GPS.
+  Los puntos son opcionales (`showPoints`, desactivado por defecto), pequeños y
+  **sin borde**: evitar la nube de círculos con contorno.
 - Atribución visible obligatoria: "© OpenStreetMap · OpenFreeMap · OpenMapTiles"
   (y añadir "© Esri, Maxar" cuando el satélite está activo). Los textos están en
   `strings.xml` (`map_attribution_*`).

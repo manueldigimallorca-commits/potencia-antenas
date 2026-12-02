@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.manuelcoso.potenciaantenas.R
+import com.manuelcoso.potenciaantenas.data.analytics.RouteSegments
 import com.manuelcoso.potenciaantenas.data.local.SampleEntity
 import com.manuelcoso.potenciaantenas.domain.SignalPalette
 import com.manuelcoso.potenciaantenas.domain.SignalThresholds
@@ -66,6 +67,7 @@ fun TelemetryMap(
     follow: Boolean,
     weakOnly: Boolean,
     modifier: Modifier = Modifier,
+    showPoints: Boolean = false,
 ) {
     val context = LocalContext.current
     val mapView = remember {
@@ -159,6 +161,13 @@ fun TelemetryMap(
         )
     }
 
+    LaunchedEffect(ready, showPoints) {
+        if (!ready) return@LaunchedEffect
+        style?.getLayer("samples-layer")?.setProperties(
+            PropertyFactory.visibility(if (showPoints) Property.VISIBLE else Property.NONE),
+        )
+    }
+
     // Vista inicial: Ibiza si no hay puntos; en detalle, el primer punto de la ruta.
     LaunchedEffect(ready, follow, points.firstOrNull()?.id) {
         if (!ready) return@LaunchedEffect
@@ -187,16 +196,16 @@ fun TelemetryMap(
 
 private fun addLayers(style: Style) {
     style.addSource(GeoJsonSource("samples", FeatureCollection.fromJson(EMPTY_COLLECTION)))
-    style.addSource(GeoJsonSource("route", FeatureCollection.fromJson(EMPTY_COLLECTION)))
+    style.addSource(GeoJsonSource("route-segments", FeatureCollection.fromJson(EMPTY_COLLECTION)))
     style.addSource(GeoJsonSource("current", FeatureCollection.fromJson(EMPTY_COLLECTION)))
 
     addSatelliteLayer(style)
 
     style.addLayer(
-        LineLayer("route-layer", "route").withProperties(
-            PropertyFactory.lineColor("#1565C0"),
-            PropertyFactory.lineWidth(4f),
-            PropertyFactory.lineOpacity(0.65f),
+        LineLayer("route-segments-layer", "route-segments").withProperties(
+            PropertyFactory.lineColor(Expression.get("color")),
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineOpacity(0.92f),
             PropertyFactory.lineCap("round"),
             PropertyFactory.lineJoin("round"),
         ),
@@ -204,16 +213,17 @@ private fun addLayers(style: Style) {
     style.addLayer(
         CircleLayer("samples-layer", "samples").withProperties(
             PropertyFactory.circleColor(Expression.get("color")),
-            PropertyFactory.circleRadius(6f),
-            PropertyFactory.circleStrokeWidth(1.5f),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleRadius(4f),
+            PropertyFactory.circleStrokeWidth(0f),
+            PropertyFactory.circleOpacity(0.8f),
+            PropertyFactory.visibility(Property.NONE),
         ),
     )
     style.addLayer(
         CircleLayer("current-layer", "current").withProperties(
             PropertyFactory.circleColor("#0D47A1"),
-            PropertyFactory.circleRadius(8f),
-            PropertyFactory.circleStrokeWidth(3f),
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleStrokeWidth(2.5f),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
         ),
     )
@@ -264,14 +274,21 @@ private fun updateSources(
     style.getSourceAs<GeoJsonSource>("samples")
         ?.setGeoJson(FeatureCollection.fromFeatures(features))
 
-    val coordinates = points.map { Point.fromLngLat(it.lon, it.lat) }
-    val route = if (coordinates.size >= 2) {
-        Feature.fromGeometry(LineString.fromLngLats(coordinates))
-    } else {
-        null
+    val segmentFeatures = RouteSegments.build(points, weakOnly).map { segment ->
+        Feature.fromGeometry(
+            LineString.fromLngLats(
+                listOf(
+                    Point.fromLngLat(segment.fromLon, segment.fromLat),
+                    Point.fromLngLat(segment.toLon, segment.toLat),
+                ),
+            ),
+        ).apply {
+            addStringProperty("color", segment.color)
+            addBooleanProperty("weak", segment.weak)
+        }
     }
-    style.getSourceAs<GeoJsonSource>("route")
-        ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(route)))
+    style.getSourceAs<GeoJsonSource>("route-segments")
+        ?.setGeoJson(FeatureCollection.fromFeatures(segmentFeatures))
 
     val currentFeature = current?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
     style.getSourceAs<GeoJsonSource>("current")

@@ -60,6 +60,7 @@ fun LiveScreen(viewModel: LiveViewModel) {
     val context = LocalContext.current
     var weakOnly by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
+    var showPoints by rememberSaveable { mutableStateOf(false) }
 
     val mapPoints = remember(state.points) { downsample(state.points) }
     val sample = state.status.lastSample
@@ -98,6 +99,7 @@ fun LiveScreen(viewModel: LiveViewModel) {
                 current = sample,
                 follow = follow,
                 weakOnly = weakOnly,
+                showPoints = showPoints,
                 modifier = Modifier.fillMaxSize(),
             )
 
@@ -132,6 +134,8 @@ fun LiveScreen(viewModel: LiveViewModel) {
             state = state,
             weakOnly = weakOnly,
             onWeakOnlyChange = { weakOnly = it },
+            showPoints = showPoints,
+            onShowPointsChange = { showPoints = it },
             onStart = {
                 runCatching { TrackingService.start(context) }
                     .onFailure {
@@ -164,6 +168,8 @@ private fun ControlPanel(
     state: LiveUiState,
     weakOnly: Boolean,
     onWeakOnlyChange: (Boolean) -> Unit,
+    showPoints: Boolean,
+    onShowPointsChange: (Boolean) -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -252,13 +258,25 @@ private fun ControlPanel(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
                     selected = weakOnly,
                     onClick = { onWeakOnlyChange(!weakOnly) },
                     label = { Text(stringResource(R.string.live_weak_only)) },
                 )
+                FilterChip(
+                    selected = showPoints,
+                    onClick = { onShowPointsChange(!showPoints) },
+                    label = { Text(stringResource(R.string.live_points)) },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Spacer(modifier = Modifier.weight(1f))
                 if (status.running) {
                     Button(

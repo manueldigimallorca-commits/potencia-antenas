@@ -1,0 +1,72 @@
+package com.manuelcoso.potenciaantenas.data.analytics
+
+import com.manuelcoso.potenciaantenas.data.local.SampleEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RouteSegmentsTest {
+
+    private fun sample(
+        time: Long,
+        lat: Double,
+        lon: Double,
+        rsrp: Int?,
+    ) = SampleEntity(
+        sessionId = 1,
+        timestampMs = time,
+        lat = lat,
+        lon = lon,
+        rsrpDbm = rsrp,
+        networkType = "LTE",
+    )
+
+    @Test
+    fun `une muestras cercanas y colorea por calidad`() {
+        val samples = listOf(
+            sample(1_000, 38.9067, 1.4206, -70),
+            sample(3_000, 38.9068, 1.4207, -75),
+            sample(5_000, 38.9069, 1.4208, -120),
+        )
+        val segments = RouteSegments.build(samples)
+        assertEquals(2, segments.size)
+        assertFalse(segments[0].weak)
+        assertFalse(segments[1].weak) // el suavizado de la ventana lo mantiene fuera de crítica
+    }
+
+    @Test
+    fun `filtra solo zonas debiles`() {
+        val samples = listOf(
+            sample(1_000, 38.9067, 1.4206, -70),
+            sample(3_000, 38.9068, 1.4207, -70),
+            sample(5_000, 38.9069, 1.4208, -115),
+            sample(7_000, 38.9070, 1.4209, -118),
+        )
+        val all = RouteSegments.build(samples)
+        val weak = RouteSegments.build(samples, weakOnly = true)
+        assertTrue(all.size > weak.size)
+        assertTrue(weak.isNotEmpty())
+        weak.forEach { assertTrue(it.weak) }
+    }
+
+    @Test
+    fun `corta la linea en huecos de gps`() {
+        val samples = listOf(
+            sample(1_000, 38.9067, 1.4206, -80),
+            sample(3_000, 39.1000, 1.6000, -80), // salto enorme
+            sample(5_000, 39.1001, 1.6001, -80),
+        )
+        val segments = RouteSegments.build(samples)
+        assertEquals(1, segments.size)
+    }
+
+    @Test
+    fun `sin rsrp no dibuja tramos`() {
+        val samples = listOf(
+            sample(1_000, 38.9067, 1.4206, null),
+            sample(3_000, 38.9068, 1.4207, null),
+        )
+        assertTrue(RouteSegments.build(samples).isEmpty())
+    }
+}

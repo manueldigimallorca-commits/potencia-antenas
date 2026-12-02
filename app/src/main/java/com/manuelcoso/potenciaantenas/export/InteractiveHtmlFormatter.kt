@@ -1,5 +1,6 @@
 package com.manuelcoso.potenciaantenas.export
 
+import com.manuelcoso.potenciaantenas.data.analytics.RouteSegments
 import com.manuelcoso.potenciaantenas.data.analytics.SessionStats
 import com.manuelcoso.potenciaantenas.data.local.SampleEntity
 import com.manuelcoso.potenciaantenas.data.local.SessionEntity
@@ -48,6 +49,7 @@ object InteractiveHtmlFormatter {
         val distance = fmt(stats.distanceMeters / 1000.0, 1) + " km"
         val duration = formatDuration(stats.durationMs)
         val data = dataJson(samples)
+        val segmentsLiteral = segmentsJson(samples)
         val jsSafe = maplibreJs.replace("</script", "<\\/script")
 
         return """
@@ -78,6 +80,7 @@ h1 { font-size: 18px; line-height: 1.2; margin: 4px 0 2px; word-break: break-wor
 .filters { border-top: 1px solid #e3ebe5; padding-top: 10px; }
 .flabel { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #5b6b61; margin: 6px 0 4px; }
 label.chk { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 2px 0; cursor: pointer; }
+.legend-row { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 1px 0; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .actions { display: flex; gap: 8px; margin-top: 10px; }
 button {
@@ -110,7 +113,6 @@ th { color: #5b6b61; font-weight: 600; }
 </head>
 <body>
 <div id="map"></div>
-<div id="err">No se pudo cargar el mapa. Comprueba la conexión.</div>
 
 <div class="panel">
   <div class="kicker">Potencia Antenas · cobertura móvil</div>
@@ -127,16 +129,15 @@ th { color: #5b6b61; font-weight: 600; }
   </div>
 
   <div class="filters">
-    <div class="flabel">Calidad</div>
-    <label class="chk"><input type="checkbox" class="q" value="EXCELLENT" checked><span class="dot" style="background:${SignalPalette.EXCELLENT}"></span>Excelente (≥ −80)</label>
-    <label class="chk"><input type="checkbox" class="q" value="GOOD" checked><span class="dot" style="background:${SignalPalette.GOOD}"></span>Buena (−81 a −95)</label>
-    <label class="chk"><input type="checkbox" class="q" value="FAIR" checked><span class="dot" style="background:${SignalPalette.FAIR}"></span>Regular (−96 a −110)</label>
-    <label class="chk"><input type="checkbox" class="q" value="CRITICAL" checked><span class="dot" style="background:${SignalPalette.CRITICAL}"></span>Crítica (&lt; −110)</label>
-    <label class="chk"><input type="checkbox" class="q" value="UNKNOWN" checked><span class="dot" style="background:${SignalPalette.UNKNOWN}"></span>Sin datos</label>
+    <div class="flabel">Calidad de la ruta</div>
+    <div class="legend-row"><span class="dot" style="background:${SignalPalette.EXCELLENT}"></span>Excelente (≥ −80)</div>
+    <div class="legend-row"><span class="dot" style="background:${SignalPalette.GOOD}"></span>Buena (−81 a −95)</div>
+    <div class="legend-row"><span class="dot" style="background:${SignalPalette.FAIR}"></span>Regular (−96 a −110)</div>
+    <div class="legend-row"><span class="dot" style="background:${SignalPalette.CRITICAL}"></span>Crítica (&lt; −110)</div>
+    <div class="legend-row"><span class="dot" style="background:${SignalPalette.UNKNOWN}"></span>Sin datos</div>
 
-    <div class="flabel">Red y filtros</div>
-    <label class="chk"><input type="checkbox" id="f4g" checked>4G LTE</label>
-    <label class="chk"><input type="checkbox" id="f5g" checked>5G (SA/NSA)</label>
+    <div class="flabel">Capas</div>
+    <label class="chk"><input type="checkbox" id="points">Mostrar puntos</label>
     <label class="chk"><input type="checkbox" id="weak">Solo zonas débiles</label>
   </div>
 
@@ -165,6 +166,7 @@ $jsSafe
 </script>
 <script>
 var DATA = $data;
+var SEGMENTS = $segmentsLiteral;
 var BOUNDS = $boundsLiteral;
 var STYLE_URL = '$VECTOR_STYLE';
 var SAT_TILES = '$SATELLITE_TILES';
@@ -184,9 +186,8 @@ var QLABEL = {
   UNKNOWN: 'Sin datos'
 };
 
-var enabled = { EXCELLENT: true, GOOD: true, FAIR: true, CRITICAL: true, UNKNOWN: true };
-var show4g = true, show5g = true, weakOnly = false, satOn = false;
-var map = null, samplesSource = null;
+var weakOnly = false, satOn = false;
+var map = null, samplesSource = null, routeSource = null;
 
 function esc(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -194,10 +195,7 @@ function esc(value) {
   });
 }
 function passes(d) {
-  if (!enabled[d.q]) return false;
   if (weakOnly && d.q !== 'FAIR' && d.q !== 'CRITICAL') return false;
-  if (d.net === 'LTE' && !show4g) return false;
-  if ((d.net === 'NR_SA' || d.net === 'NR_NSA') && !show5g) return false;
   return true;
 }
 function collection() {
@@ -214,7 +212,21 @@ function collection() {
   }
   return { type: 'FeatureCollection', features: features };
 }
+function routeCollection() {
+  var features = [];
+  for (var i = 0; i < SEGMENTS.length; i++) {
+    var s = SEGMENTS[i];
+    if (weakOnly && !s.w) continue;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: [[s.a[0], s.a[1]], [s.b[0], s.b[1]]] },
+      properties: { color: s.c, weak: s.w }
+    });
+  }
+  return { type: 'FeatureCollection', features: features };
+}
 function render() {
+  if (routeSource) routeSource.setData(routeCollection());
   if (samplesSource) samplesSource.setData(collection());
 }
 function fitRoute() {
@@ -252,9 +264,6 @@ map = new maplibregl.Map({
   attributionControl: false
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-map.on('error', function (e) {
-  if (e && e.error) document.getElementById('err').style.display = 'block';
-});
 
 map.on('load', function () {
   map.addSource('sat', { type: 'raster', tiles: [SAT_TILES], tileSize: 256 });
@@ -270,31 +279,33 @@ map.on('load', function () {
   };
   if (firstSymbol) map.addLayer(satLayer, firstSymbol.id); else map.addLayer(satLayer);
 
-  if (DATA.length > 1) {
-    map.addSource('route', {
-      type: 'geojson',
-      data: {
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates: DATA.map(function (d) { return [d.lon, d.lat]; }) }
-      }
-    });
-    map.addLayer({
-      id: 'route-line', type: 'line', source: 'route',
-      paint: { 'line-color': '#1565C0', 'line-width': 4, 'line-opacity': 0.65 }
-    });
-  }
+  map.addSource('route', { type: 'geojson', data: routeCollection() });
+  routeSource = map.getSource('route');
+  map.addLayer({
+    id: 'route-line', type: 'line', source: 'route',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': ['get', 'color'],
+      'line-width': 5,
+      'line-opacity': 0.92
+    }
+  });
 
   map.addSource('samples', { type: 'geojson', data: collection() });
   samplesSource = map.getSource('samples');
   map.addLayer({
     id: 'samples-circles', type: 'circle', source: 'samples',
+    layout: { visibility: 'none' },
     paint: {
       'circle-color': ['get', 'color'],
-      'circle-radius': 6,
-      'circle-stroke-color': '#ffffff',
-      'circle-stroke-width': 1.5
+      'circle-radius': 4,
+      'circle-opacity': 0.8,
+      'circle-stroke-width': 0
     }
   });
+  if (document.getElementById('points').checked) {
+    map.setLayoutProperty('samples-circles', 'visibility', 'visible');
+  }
   map.on('click', 'samples-circles', function (e) {
     var p = e.features[0].properties;
     var html = '<b>' + (p.rsrp == null ? '—' : esc(p.rsrp) + ' dBm') + '</b><br>' +
@@ -310,18 +321,15 @@ map.on('load', function () {
   fillWorst();
 });
 
-var qBoxes = document.querySelectorAll('input.q');
-for (var i = 0; i < qBoxes.length; i++) {
-  qBoxes[i].addEventListener('change', function () {
-    enabled[this.value] = this.checked;
-    render();
-  });
-}
-document.getElementById('f4g').addEventListener('change', function () { show4g = this.checked; render(); });
-document.getElementById('f5g').addEventListener('change', function () { show5g = this.checked; render(); });
 document.getElementById('weak').addEventListener('change', function () { weakOnly = this.checked; render(); });
+document.getElementById('points').addEventListener('change', function () {
+  if (map.getLayer('samples-circles')) {
+    map.setLayoutProperty('samples-circles', 'visibility', this.checked ? 'visible' : 'none');
+  }
+});
 document.getElementById('fitBtn').addEventListener('click', fitRoute);
 document.getElementById('satBtn').addEventListener('click', function () {
+  if (!map.getLayer('sat')) return;
   satOn = !satOn;
   map.setLayoutProperty('sat', 'visibility', satOn ? 'visible' : 'none');
   this.textContent = satOn ? 'Mapa' : 'Satélite';
@@ -362,6 +370,20 @@ document.getElementById('satBtn').addEventListener('click', function () {
         .ofPattern("HH:mm:ss")
         .withZone(ZoneId.systemDefault())
         .format(Instant.ofEpochMilli(epochMs))
+
+    private fun segmentsJson(samples: List<SampleEntity>): String = buildString {
+        append('[')
+        RouteSegments.build(samples).forEachIndexed { index, segment ->
+            if (index > 0) append(',')
+            append("{\"a\":[")
+            append(num(segment.fromLon)).append(',').append(num(segment.fromLat))
+            append("],\"b\":[")
+            append(num(segment.toLon)).append(',').append(num(segment.toLat))
+            append("],\"c\":\"").append(segment.color).append("\",\"w\":").append(segment.weak)
+            append('}')
+        }
+        append(']')
+    }
 
     private fun formatDuration(durationMs: Long): String {
         val totalSeconds = (durationMs / 1000).coerceAtLeast(0)

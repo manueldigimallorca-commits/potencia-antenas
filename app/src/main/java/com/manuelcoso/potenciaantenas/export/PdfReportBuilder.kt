@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import com.manuelcoso.potenciaantenas.data.analytics.RouteSegments
 import com.manuelcoso.potenciaantenas.data.analytics.SessionStats
 import com.manuelcoso.potenciaantenas.data.local.SampleEntity
 import com.manuelcoso.potenciaantenas.data.local.SessionEntity
@@ -363,48 +364,52 @@ class PdfReportBuilder(private val context: Context) {
 
     private fun drawOverlay(bitmap: Bitmap, snapshot: MapSnapshot, samples: List<SampleEntity>) {
         val canvas = Canvas(bitmap)
-        val points = samples.map { sample ->
-            sample to runCatching {
-                snapshot.pixelForLatLng(LatLng(sample.lat, sample.lon))
-            }.getOrNull()
-        }.filter { it.second != null }
+        val segments = RouteSegments.build(samples)
+        val paths = LinkedHashMap<String, Path>()
 
-        if (points.size >= 2) {
-            val path = Path()
-            points.forEachIndexed { index, (_, point) ->
-                val p = point ?: return@forEachIndexed
-                if (index == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
-            }
+        segments.forEach { segment ->
+            val from = runCatching {
+                snapshot.pixelForLatLng(LatLng(segment.fromLat, segment.fromLon))
+            }.getOrNull() ?: return@forEach
+            val to = runCatching {
+                snapshot.pixelForLatLng(LatLng(segment.toLat, segment.toLon))
+            }.getOrNull() ?: return@forEach
+            val path = paths.getOrPut(segment.color) { Path() }
+            path.moveTo(from.x, from.y)
+            path.lineTo(to.x, to.y)
+        }
+
+        if (paths.isNotEmpty()) {
             val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 9f
-                color = Color.argb(170, 255, 255, 255)
+                strokeWidth = 10f
+                color = Color.argb(120, 255, 255, 255)
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
             }
+            paths.values.forEach { canvas.drawPath(it, halo) }
+
             val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 5f
-                color = Color.argb(220, 21, 101, 192)
+                strokeWidth = 6.5f
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
             }
-            canvas.drawPath(path, halo)
-            canvas.drawPath(path, line)
-        }
-
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2.5f
-            color = Color.WHITE
-        }
-        points.forEach { (sample, point) ->
-            val p = point ?: return@forEach
-            if (p.x in -20f..bitmap.width + 20f && p.y in -20f..bitmap.height + 20f) {
-                fill.color = Color.parseColor(SignalPalette.hexForRsrp(sample.rsrpDbm))
-                canvas.drawCircle(p.x, p.y, 6.5f, fill)
-                canvas.drawCircle(p.x, p.y, 6.5f, stroke)
+            paths.forEach { (hex, path) ->
+                line.color = Color.parseColor(hex)
+                canvas.drawPath(path, line)
+            }
+        } else if (samples.size == 1) {
+            // Un único punto: un marcador discreto, sin borde marcado.
+            val point = runCatching {
+                snapshot.pixelForLatLng(LatLng(samples[0].lat, samples[0].lon))
+            }.getOrNull()
+            if (point != null) {
+                val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.parseColor(SignalPalette.hexForRsrp(samples[0].rsrpDbm))
+                }
+                canvas.drawCircle(point.x, point.y, 7f, fill)
             }
         }
     }

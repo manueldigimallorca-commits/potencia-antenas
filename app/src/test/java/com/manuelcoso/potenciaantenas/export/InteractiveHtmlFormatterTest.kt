@@ -57,10 +57,12 @@ class InteractiveHtmlFormatterTest {
         assertTrue(html.contains("/* maplibre-js */"))
         assertTrue(html.contains("new maplibregl.Map"))
         assertTrue(html.contains("var DATA = ["))
+        assertTrue(html.contains("var SEGMENTS = ["))
         assertTrue(html.contains("\"rsrp\":-90"))
         assertTrue(html.contains("\"rsrp\":-118"))
         assertTrue(html.contains("OpenFreeMap"))
         assertTrue(html.contains("Solo zonas débiles"))
+        assertTrue(html.contains("Mostrar puntos"))
         assertTrue(html.contains("Satélite"))
     }
 

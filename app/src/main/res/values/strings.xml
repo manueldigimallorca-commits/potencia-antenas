@@ -38,6 +38,7 @@
     <string name="live_duration">Duración</string>
     <string name="live_no_radio">Sin datos de radio</string>
     <string name="live_weak_only">Solo zonas débiles</string>
+    <string name="live_points">Puntos</string>
     <string name="live_center">Centrar</string>
     <string name="live_attribution">© OpenStreetMap contributors</string>
     <string name="map_attribution_vector">© OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
