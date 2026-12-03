@@ -6,7 +6,7 @@ set -euo pipefail
 
 ALIAS="${1:-potencia-antenas}"
 OUTPUT="${2:-./keystore/release.keystore}"
-DNAME="CN=Potencia Antenas, OU=Personal, O=Personal, L=Eivissa, ST=Illes Balears, C=ES"
+DNAME="CN=Potencia Antenas, OU=Personal, O=Personal, L=Spain, ST=Spain, C=ES"
 
 if ! command -v keytool >/dev/null 2>&1; then
   if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/keytool" ]; then

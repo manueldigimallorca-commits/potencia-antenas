@@ -5,7 +5,7 @@
 param(
     [string]$Alias = "potencia-antenas",
     [string]$Output = ".\keystore\release.keystore",
-    [string]$Dname = "CN=Potencia Antenas, OU=Personal, O=Personal, L=Eivissa, ST=Illes Balears, C=ES"
+    [string]$Dname = "CN=Potencia Antenas, OU=Personal, O=Personal, L=Spain, ST=Spain, C=ES"
 )
 
 $ErrorActionPreference = "Stop"
