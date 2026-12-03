@@ -62,11 +62,14 @@ class RouteSegmentsTest {
     }
 
     @Test
-    fun `sin rsrp no dibuja tramos`() {
+    fun `sin rsrp dibuja un tramo gris para no perder la huella`() {
         val samples = listOf(
             sample(1_000, 38.9067, 1.4206, null),
             sample(3_000, 38.9068, 1.4207, null),
         )
-        assertTrue(RouteSegments.build(samples).isEmpty())
+        val segments = RouteSegments.build(samples)
+        assertEquals(1, segments.size)
+        assertEquals("#9E9E9E", segments.first().color)
+        assertFalse(segments.first().weak)
     }
 }

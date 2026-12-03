@@ -277,6 +277,7 @@ private fun QualityLegend(modifier: Modifier = Modifier) {
                 SignalQuality.GOOD,
                 SignalQuality.FAIR,
                 SignalQuality.CRITICAL,
+                SignalQuality.UNKNOWN,
             ).forEach { quality ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

@@ -41,9 +41,8 @@ object RouteSegments {
             if (to.timestampMs - from.timestampMs > MAX_GAP_MS) continue
 
             val values = listOfNotNull(smoothed[index - 1], smoothed[index])
-            if (values.isEmpty()) continue
-            val average = values.average()
-            val quality = SignalThresholds.qualityOf(average.roundToInt())
+            val average = values.takeIf { it.isNotEmpty() }?.average()
+            val quality = SignalThresholds.qualityOf(average?.roundToInt())
             val weak = quality == SignalQuality.FAIR || quality == SignalQuality.CRITICAL
             if (weakOnly && !weak) continue
 
