@@ -38,7 +38,12 @@ peores puntos. Es Kotlin puro y tiene tests.
   para que las etiquetas y escudos sigan visibles; empieza en `NONE`.
 - Capas propias: `route-segments-layer` (línea coloreada por calidad),
   `samples-layer` (puntos opcionales, sin borde, ocultos por defecto),
-  `current-layer` (posición actual) y `satellite-layer`.
+  `current-layer` (posición actual), `accuracy-fill/outline` (halo de precisión)
+  y `satellite-layer`.
+- La pantalla de sesión usa el mapa a pantalla completa (`fitToRoute = true`,
+  `showLegend = true`) y filtros flotantes; no mostrar estadísticas en esa vista.
+- El marcador en vivo usa `TrackingStatus.lastFix`, no la última muestra: así se
+  mueve en cada fix aunque no se guarde muestra.
 - La ruta se construye con `RouteSegments` (suavizado de RSRP y cortes en huecos
   de GPS). No dibujar miles de círculos con contorno: se ve como "cuentas de
   collar".

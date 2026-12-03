@@ -11,7 +11,7 @@ class GeoJsonFormatterTest {
 
     private val session = SessionEntity(
         id = 1,
-        name = "Ruta \"Eivissa\"",
+        name = "Ruta \"de prueba\"",
         startedAt = 1_700_000_000_000L,
     )
 
@@ -64,6 +64,6 @@ class GeoJsonFormatterTest {
     @Test
     fun `escapa nombres con comillas`() {
         val output = GeoJsonFormatter.build(session, samples)
-        assertTrue(output.contains("Ruta \\\"Eivissa\\\""))
+        assertTrue(output.contains("Ruta \\\"de prueba\\\""))
     }
 }

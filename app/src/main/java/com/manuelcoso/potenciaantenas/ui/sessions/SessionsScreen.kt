@@ -38,6 +38,7 @@ import com.manuelcoso.potenciaantenas.data.local.SessionEntity
 import com.manuelcoso.potenciaantenas.ui.components.ConfirmDialog
 import com.manuelcoso.potenciaantenas.ui.components.StatCell
 import com.manuelcoso.potenciaantenas.ui.components.formatDistance
+import com.manuelcoso.potenciaantenas.ui.components.formatDuration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -179,12 +180,8 @@ private fun SessionCard(
                     value = formatDistance(session.distanceMeters),
                 )
                 StatCell(
-                    label = stringResource(R.string.detail_weak_pct),
-                    value = String.format(Locale.getDefault(), "%.0f%%", session.weakPercent),
-                )
-                StatCell(
-                    label = stringResource(R.string.sessions_avg_rsrp),
-                    value = session.avgRsrp?.let { String.format(Locale.getDefault(), "%.0f", it) + " dBm" } ?: "—",
+                    label = stringResource(R.string.live_duration),
+                    value = formatDuration(session.durationMs),
                 )
             }
         }

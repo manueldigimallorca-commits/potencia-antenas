@@ -1,8 +1,14 @@
 package com.manuelcoso.potenciaantenas.ui.map
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,15 +34,22 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.manuelcoso.potenciaantenas.R
 import com.manuelcoso.potenciaantenas.data.analytics.RouteSegments
 import com.manuelcoso.potenciaantenas.data.local.SampleEntity
+import com.manuelcoso.potenciaantenas.domain.Geo
 import com.manuelcoso.potenciaantenas.domain.SignalPalette
 import com.manuelcoso.potenciaantenas.domain.SignalThresholds
+import com.manuelcoso.potenciaantenas.domain.model.SignalQuality
+import com.manuelcoso.potenciaantenas.export.MapBounds
+import com.manuelcoso.potenciaantenas.ui.components.qualityLabel
+import com.manuelcoso.potenciaantenas.ui.theme.qualityColor
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -48,6 +62,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 
 /**
  * Mapa vectorial de OpenFreeMap (estilo Liberty). Es gratuito y no necesita
@@ -60,14 +75,25 @@ private const val SATELLITE_TILES =
 
 private const val EMPTY_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
 
+/** Posición actual del GPS, independiente de que se haya guardado una muestra. */
+data class MapPosition(
+    val lat: Double,
+    val lon: Double,
+    val accuracyM: Float? = null,
+)
+
 @Composable
 fun TelemetryMap(
     points: List<SampleEntity>,
-    current: SampleEntity?,
+    current: MapPosition?,
     follow: Boolean,
     weakOnly: Boolean,
     modifier: Modifier = Modifier,
     showPoints: Boolean = false,
+    showLegend: Boolean = false,
+    fitToRoute: Boolean = false,
+    recenterKey: Int = 0,
+    onUserGesture: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val mapView = remember {
@@ -78,6 +104,7 @@ fun TelemetryMap(
     var ready by remember { mutableStateOf(false) }
     var lastCameraAt by remember { mutableLongStateOf(0L) }
     var satellite by rememberSaveable { mutableStateOf(false) }
+    val gestureCallback by rememberUpdatedState(onUserGesture)
 
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
@@ -90,6 +117,11 @@ fun TelemetryMap(
                         mapLibreMap.uiSettings.isAttributionEnabled = false
                         mapLibreMap.uiSettings.isLogoEnabled = false
                         mapLibreMap.uiSettings.isCompassEnabled = true
+                        mapLibreMap.addOnCameraMoveStartedListener { reason ->
+                            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                                gestureCallback()
+                            }
+                        }
                         mapLibreMap.setStyle(Style.Builder().fromUri(VECTOR_STYLE_URL)) { loadedStyle ->
                             addLayers(loadedStyle)
                             style = loadedStyle
@@ -99,6 +131,14 @@ fun TelemetryMap(
                 }
             },
         )
+
+        if (showLegend) {
+            QualityLegend(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(12.dp),
+            )
+        }
 
         Surface(
             modifier = Modifier
@@ -138,19 +178,55 @@ fun TelemetryMap(
         }
     }
 
-    LaunchedEffect(points, current, weakOnly, ready, follow) {
+    LaunchedEffect(points, current, weakOnly, ready) {
         if (!ready) return@LaunchedEffect
         val loadedStyle = style ?: return@LaunchedEffect
         updateSources(loadedStyle, points, current, weakOnly)
+    }
 
-        if (follow && current != null) {
-            val now = System.currentTimeMillis()
-            if (now - lastCameraAt > 1500) {
-                lastCameraAt = now
-                map?.animateCamera(
-                    CameraUpdateFactory.newLatLngZoom(LatLng(current.lat, current.lon), 15.5),
-                )
+    LaunchedEffect(points, current, ready, follow) {
+        if (!ready || !follow || current == null) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        if (now - lastCameraAt > 1500) {
+            lastCameraAt = now
+            map?.animateCamera(
+                CameraUpdateFactory.newLatLngZoom(LatLng(current.lat, current.lon), 15.5),
+            )
+        }
+    }
+
+    // En el detalle: encuadrar toda la ruta. En vivo: España si aún no hay fix.
+    LaunchedEffect(ready, fitToRoute, recenterKey, points.size, points.firstOrNull()?.id) {
+        if (!ready) return@LaunchedEffect
+        val mapLibreMap = map ?: return@LaunchedEffect
+        if (fitToRoute && points.isNotEmpty()) {
+            val bounds = MapBounds.of(points)
+            if (bounds != null) {
+                if (points.size == 1) {
+                    mapLibreMap.moveCamera(
+                        CameraUpdateFactory.newLatLngZoom(
+                            LatLng(points.first().lat, points.first().lon),
+                            15.0,
+                        ),
+                    )
+                } else {
+                    mapLibreMap.moveCamera(
+                        CameraUpdateFactory.newLatLngBounds(
+                            LatLngBounds.from(
+                                bounds.north,
+                                bounds.east,
+                                bounds.south,
+                                bounds.west,
+                            ),
+                            80,
+                        ),
+                    )
+                }
             }
+        } else if (!fitToRoute && points.isEmpty() && current == null) {
+            mapLibreMap.moveCamera(
+                CameraUpdateFactory.newLatLngZoom(LatLng(40.0, -3.5), 5.5),
+            )
         }
     }
 
@@ -168,21 +244,6 @@ fun TelemetryMap(
         )
     }
 
-    // Vista inicial: Ibiza si no hay puntos; en detalle, el primer punto de la ruta.
-    LaunchedEffect(ready, follow, points.firstOrNull()?.id) {
-        if (!ready) return@LaunchedEffect
-        val target = if (!follow) current ?: points.firstOrNull() else null
-        when {
-            target != null -> map?.moveCamera(
-                CameraUpdateFactory.newLatLngZoom(LatLng(target.lat, target.lon), 13.5),
-            )
-
-            points.isEmpty() -> map?.moveCamera(
-                CameraUpdateFactory.newLatLngZoom(LatLng(38.95, 1.43), 10.0),
-            )
-        }
-    }
-
     DisposableEffect(Unit) {
         mapView.onStart()
         mapView.onResume()
@@ -194,13 +255,70 @@ fun TelemetryMap(
     }
 }
 
+@Composable
+private fun QualityLegend(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        shadowElevation = 2.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.map_legend_title),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            listOf(
+                SignalQuality.EXCELLENT,
+                SignalQuality.GOOD,
+                SignalQuality.FAIR,
+                SignalQuality.CRITICAL,
+            ).forEach { quality ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .background(qualityColor(quality), CircleShape),
+                    )
+                    Text(
+                        text = qualityLabel(quality),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
 private fun addLayers(style: Style) {
     style.addSource(GeoJsonSource("samples", FeatureCollection.fromJson(EMPTY_COLLECTION)))
     style.addSource(GeoJsonSource("route-segments", FeatureCollection.fromJson(EMPTY_COLLECTION)))
     style.addSource(GeoJsonSource("current", FeatureCollection.fromJson(EMPTY_COLLECTION)))
+    style.addSource(GeoJsonSource("accuracy", FeatureCollection.fromJson(EMPTY_COLLECTION)))
+    style.addSource(GeoJsonSource("live-segment", FeatureCollection.fromJson(EMPTY_COLLECTION)))
 
     addSatelliteLayer(style)
 
+    style.addLayer(
+        FillLayer("accuracy-fill", "accuracy").withProperties(
+            PropertyFactory.fillColor("#1565C0"),
+            PropertyFactory.fillOpacity(0.12f),
+        ),
+    )
+    style.addLayer(
+        LineLayer("accuracy-outline", "accuracy").withProperties(
+            PropertyFactory.lineColor("#1565C0"),
+            PropertyFactory.lineOpacity(0.35f),
+            PropertyFactory.lineWidth(1.5f),
+        ),
+    )
     style.addLayer(
         LineLayer("route-segments-layer", "route-segments").withProperties(
             PropertyFactory.lineColor(Expression.get("color")),
@@ -208,6 +326,14 @@ private fun addLayers(style: Style) {
             PropertyFactory.lineOpacity(0.92f),
             PropertyFactory.lineCap("round"),
             PropertyFactory.lineJoin("round"),
+        ),
+    )
+    style.addLayer(
+        LineLayer("live-segment-layer", "live-segment").withProperties(
+            PropertyFactory.lineColor("#1565C0"),
+            PropertyFactory.lineWidth(3f),
+            PropertyFactory.lineOpacity(0.45f),
+            PropertyFactory.lineCap("round"),
         ),
     )
     style.addLayer(
@@ -222,8 +348,8 @@ private fun addLayers(style: Style) {
     style.addLayer(
         CircleLayer("current-layer", "current").withProperties(
             PropertyFactory.circleColor("#0D47A1"),
-            PropertyFactory.circleRadius(7f),
-            PropertyFactory.circleStrokeWidth(2.5f),
+            PropertyFactory.circleRadius(8f),
+            PropertyFactory.circleStrokeWidth(3f),
             PropertyFactory.circleStrokeColor("#FFFFFF"),
         ),
     )
@@ -255,7 +381,7 @@ private fun addSatelliteLayer(style: Style) {
 private fun updateSources(
     style: Style,
     points: List<SampleEntity>,
-    current: SampleEntity?,
+    current: MapPosition?,
     weakOnly: Boolean,
 ) {
     val visiblePoints = if (weakOnly) {
@@ -290,7 +416,45 @@ private fun updateSources(
     style.getSourceAs<GeoJsonSource>("route-segments")
         ?.setGeoJson(FeatureCollection.fromFeatures(segmentFeatures))
 
-    val currentFeature = current?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+    val lastPoint = points.lastOrNull()
+    val liveSegment = if (lastPoint != null && current != null) {
+        val distance = Geo.distanceMeters(lastPoint.lat, lastPoint.lon, current.lat, current.lon)
+        if (distance <= 300.0) {
+            Feature.fromGeometry(
+                LineString.fromLngLats(
+                    listOf(
+                        Point.fromLngLat(lastPoint.lon, lastPoint.lat),
+                        Point.fromLngLat(current.lon, current.lat),
+                    ),
+                ),
+            )
+        } else {
+            null
+        }
+    } else {
+        null
+    }
+    style.getSourceAs<GeoJsonSource>("live-segment")
+        ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(liveSegment)))
+
+    val accuracyFeature = current?.let { position ->
+        val accuracy = position.accuracyM
+        if (accuracy != null && accuracy.isFinite() && accuracy in 1f..500f) {
+            Feature.fromGeometry(
+                Polygon.fromLngLats(
+                    listOf(AccuracyPolygon.ring(position.lat, position.lon, accuracy)),
+                ),
+            )
+        } else {
+            null
+        }
+    }
+    style.getSourceAs<GeoJsonSource>("accuracy")
+        ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(accuracyFeature)))
+
+    val currentFeature = current?.let {
+        Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))
+    }
     style.getSourceAs<GeoJsonSource>("current")
         ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(currentFeature)))
 }

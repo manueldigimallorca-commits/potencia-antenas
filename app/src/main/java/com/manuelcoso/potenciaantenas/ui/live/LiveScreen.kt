@@ -50,6 +50,7 @@ import com.manuelcoso.potenciaantenas.ui.components.StatCell
 import com.manuelcoso.potenciaantenas.ui.components.formatDistance
 import com.manuelcoso.potenciaantenas.ui.components.networkLabel
 import com.manuelcoso.potenciaantenas.ui.components.qualityLabel
+import com.manuelcoso.potenciaantenas.ui.map.MapPosition
 import com.manuelcoso.potenciaantenas.ui.map.TelemetryMap
 import com.manuelcoso.potenciaantenas.ui.theme.rsrpColor
 
@@ -64,6 +65,9 @@ fun LiveScreen(viewModel: LiveViewModel) {
 
     val mapPoints = remember(state.points) { downsample(state.points) }
     val sample = state.status.lastSample
+    val livePosition = state.status.lastFix?.let {
+        MapPosition(lat = it.lat, lon = it.lon, accuracyM = it.accuracyM)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -96,10 +100,11 @@ fun LiveScreen(viewModel: LiveViewModel) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             TelemetryMap(
                 points = mapPoints,
-                current = sample,
+                current = livePosition,
                 follow = follow,
                 weakOnly = weakOnly,
                 showPoints = showPoints,
+                onUserGesture = { follow = false },
                 modifier = Modifier.fillMaxSize(),
             )
 
@@ -115,17 +120,19 @@ fun LiveScreen(viewModel: LiveViewModel) {
                 sample?.band?.let { InfoChip(it) }
             }
 
-            SmallFloatingActionButton(
-                onClick = { follow = true },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.LocationOn,
-                    contentDescription = stringResource(R.string.live_center),
-                )
+            if (!follow) {
+                SmallFloatingActionButton(
+                    onClick = { follow = true },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = stringResource(R.string.live_center),
+                    )
+                }
             }
 
         }

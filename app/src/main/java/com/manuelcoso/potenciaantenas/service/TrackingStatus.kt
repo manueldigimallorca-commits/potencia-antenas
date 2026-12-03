@@ -6,6 +6,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+data class LiveFix(
+    val lat: Double,
+    val lon: Double,
+    val accuracyM: Float?,
+    val bearingDeg: Float?,
+    val speedMps: Float?,
+    val timestampMs: Long,
+)
+
 data class TrackingStatus(
     val running: Boolean = false,
     val sessionId: Long? = null,
@@ -13,6 +22,7 @@ data class TrackingStatus(
     val sampleCount: Int = 0,
     val distanceMeters: Double = 0.0,
     val lastSample: SampleEntity? = null,
+    val lastFix: LiveFix? = null,
     val operatorName: String? = null,
     val simulation: Boolean = false,
     val waitingForFix: Boolean = true,

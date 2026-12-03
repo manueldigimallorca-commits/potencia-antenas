@@ -4,14 +4,20 @@ import com.manuelcoso.potenciaantenas.domain.BandResolver
 import com.manuelcoso.potenciaantenas.domain.Geo
 import com.manuelcoso.potenciaantenas.domain.model.CellSnapshot
 import com.manuelcoso.potenciaantenas.domain.model.NetworkType
+import kotlin.math.cos
 import kotlin.math.log10
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Generador de una ruta ficticia por Ibiza con cobertura realista. Permite
- * probar la app (y las exportaciones) sin coche ni antenas.
+ * Generador de una ruta ficticia circular alrededor de una ubicación. Permite
+ * probar la app (y las exportaciones) sin coche ni antenas en cualquier lugar
+ * de España: si hay una posición conocida se usa como centro.
  */
-class SimulationEngine {
+class SimulationEngine(
+    private val centerLat: Double = DEFAULT_CENTER_LAT,
+    private val centerLon: Double = DEFAULT_CENTER_LON,
+) {
 
     data class Fix(
         val lat: Double,
@@ -22,47 +28,40 @@ class SimulationEngine {
 
     private data class Tower(val lat: Double, val lon: Double, val pci: Int, val band: String)
 
-    private val waypoints = listOf(
-        38.9088 to 1.4325, // Eivissa, puerto
-        38.9067 to 1.4206, // Eivissa centro
-        38.9120 to 1.4030, // Platja d'en Bossa
-        38.9250 to 1.3810, // aeropuerto
-        38.9400 to 1.3500, // Sant Jordi
-        38.9600 to 1.3200, // Sant Agustí
-        38.9807 to 1.3045, // Sant Antoni
-        38.9700 to 1.3300, // vuelta por la costa
-        38.9450 to 1.3700,
-        38.9250 to 1.4050,
-        38.9150 to 1.4250,
-        38.9088 to 1.4325, // cierra el circuito en el puerto
+    private val towers: List<Tower> = listOf(
+        towerAt(0.0, 0.0, 101, "B3"),
+        towerAt(700.0, 450.0, 202, "B20"),
+        towerAt(-850.0, 350.0, 303, "B3"),
+        towerAt(250.0, -1050.0, 404, "B28"),
+        towerAt(950.0, -450.0, 505, "n78"),
     )
 
-    private val towers = listOf(
-        Tower(38.9067, 1.4206, 101, "B3"),
-        Tower(38.9807, 1.3045, 202, "B20"),
-        Tower(38.9846, 1.5340, 303, "B3"),
-        Tower(38.9220, 1.2940, 404, "B28"),
-        Tower(38.8890, 1.4030, 505, "n78"),
-    )
-
-    private val path: List<Pair<Double, Double>> = buildPath()
+    private val path: List<Pair<Double, Double>> = buildLoop()
     private var index = 0
     private val random = Random(7)
 
-    private fun buildPath(): List<Pair<Double, Double>> {
-        val points = ArrayList<Pair<Double, Double>>()
-        val stepMeters = 8.0
-        for (i in 0 until waypoints.size - 1) {
-            val (lat1, lon1) = waypoints[i]
-            val (lat2, lon2) = waypoints[i + 1]
-            val segment = Geo.distanceMeters(lat1, lon1, lat2, lon2)
-            val steps = (segment / stepMeters).toInt().coerceAtLeast(1)
-            for (s in 0 until steps) {
-                val t = s.toDouble() / steps
-                points.add(lat1 + (lat2 - lat1) * t to lon1 + (lon2 - lon1) * t)
-            }
+    private fun buildLoop(): List<Pair<Double, Double>> {
+        val points = 720
+        return (0 until points).map { step ->
+            val angle = 2.0 * Math.PI * step / points
+            val radius = 820.0 + 260.0 * sin(3.0 * angle)
+            val lat = centerLat + radius * cos(angle) / METERS_PER_DEGREE_LAT
+            val lon = centerLon + radius * sin(angle) /
+                (METERS_PER_DEGREE_LAT * cos(Math.toRadians(centerLat)))
+            lat to lon
         }
-        return points
+    }
+
+    private fun towerAt(
+        eastMeters: Double,
+        northMeters: Double,
+        pci: Int,
+        band: String,
+    ): Tower {
+        val lat = centerLat + northMeters / METERS_PER_DEGREE_LAT
+        val lon = centerLon + eastMeters /
+            (METERS_PER_DEGREE_LAT * cos(Math.toRadians(centerLat)))
+        return Tower(lat, lon, pci, band)
     }
 
     fun next(): Fix {
@@ -110,5 +109,13 @@ class SimulationEngine {
         rsrp >= -95 -> 3
         rsrp >= -110 -> 2
         else -> 1
+    }
+
+    companion object {
+        private const val METERS_PER_DEGREE_LAT = 111_320.0
+
+        /** Centro neutro (España) si no hay una ubicación previa disponible. */
+        const val DEFAULT_CENTER_LAT = 40.0
+        const val DEFAULT_CENTER_LON = -3.5
     }
 }

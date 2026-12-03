@@ -7,7 +7,7 @@ Codex) que trabaje en este repositorio. Léelo entero antes de tocar código.
 ## 1. Qué es el proyecto
 
 App Android nativa de uso personal para medir y mapear la cobertura móvil real
-(4G LTE y 5G NR SA/NSA) de **Digi en Ibiza** mientras se conduce. Registra
+(4G LTE y 5G NR SA/NSA) de **Digi por defecto en España** mientras se conduce. Registra
 muestras geolocalizadas de RSRP/RSRQ/SINR, las pinta en un mapa abierto y las
 exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
 
@@ -86,6 +86,9 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
   `foregroundServiceType="location"`.
 - La notificación es `IMPORTANCE_LOW`, `setOngoing(true)` y con acción "Detener".
 - No usar wake locks propios: la localización ya mantiene la CPU despierta.
+- El estado del servicio (`TrackingController`) expone `lastFix` en cada fix
+  válido y `lastSample` solo cuando se guarda una muestra. El mapa en vivo usa
+  `lastFix` para el marcador y el halo de precisión; el rastro usa las muestras.
 - Al detener: desregistrar callbacks, cerrar la sesión en Room y actualizar
   `TrackingController`.
 - Al arrancar la app, `recoverDanglingSessions()` cierra sesiones huérfanas.
@@ -97,6 +100,9 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
   `TelemetryMap.kt` y en el PDF. La capa de satélite usa
   `server.arcgisonline.com/.../World_Imagery` y se inserta **debajo** de la
   primera capa de símbolos para conservar las etiquetas.
+- La pantalla de una sesión es **mapa a pantalla completa**: ruta coloreada,
+  leyenda, filtros de zonas débiles/puntos y centrado. No mostrar resúmenes de
+  % ni tablas en la vista principal; esos datos van en las exportaciones.
 - La ruta se dibuja como **línea segmentada coloreada por RSRP**
   (`data/analytics/RouteSegments.kt`), con suavizado y cortes en huecos de GPS.
   Los puntos son opcionales (`showPoints`, desactivado por defecto), pequeños y
@@ -164,7 +170,7 @@ app/src/main/java/com/manuelcoso/potenciaantenas/
 ├── telephony/                   # TelephonyCollector, CellInfoMapper, CellSelector
 ├── location/                    # LocationTracker (framework)
 ├── service/                     # TrackingService (FGS) + TrackingController
-├── simulation/                  # ruta ficticia de Ibiza
+├── simulation/                  # ruta ficticia alrededor de tu ubicación
 ├── export/                      # CSV, GeoJSON, HTML interactivo, PDF, ExportManager
 └── ui/                          # Compose: live, sessions, settings, map, theme
 ```

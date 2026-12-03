@@ -7,7 +7,7 @@ import org.junit.Test
 class GeoTest {
 
     @Test
-    fun `distancia Eivissa - Sant Antoni en rango razonable`() {
+    fun `distancia entre dos puntos en rango razonable`() {
         val meters = Geo.distanceMeters(38.9067, 1.4206, 38.9807, 1.3045)
         assertTrue("Distancia inesperada: $meters", meters in 11_000.0..15_000.0)
     }

@@ -12,7 +12,8 @@ description: ForegroundService de tipo location, LocationManager sin Play Servic
 - `location/LocationTracker.kt`: `LocationManager` del framework, sin Google Play
   Services.
 - `service/TrackingStatus.kt`: `TrackingController`, StateFlow compartido con la
-  UI.
+  UI. Incluye `lastFix` (cada posición GPS, para el marcador en tiempo real) y
+  `lastSample` (última muestra guardada, para métricas).
 
 ## Contrato del servicio
 

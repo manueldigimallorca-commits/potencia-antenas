@@ -51,6 +51,8 @@ en JSON). Al abrirlo en un navegador:
   pequeños, sin borde;
 - popup por punto: hora, RSRP, RSRQ, SINR, banda, red, PCI y operador;
 - casilla "Solo zonas débiles" y "Mostrar puntos" (desactivada por defecto);
+- leyenda de colores y resumen (muestras, distancia, duración, RSRP
+  medio/mínimo) en el panel;
 - botón **Satélite** (Esri World Imagery) y **Centrar ruta**;
 - resumen (muestras, distancia, duración, RSRP medio/mínimo, % débil) y tabla de
   los 30 peores puntos.

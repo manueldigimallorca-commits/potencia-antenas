@@ -45,6 +45,7 @@
     <string name="map_attribution_satellite">© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
     <string name="map_basemap_street">Mapa</string>
     <string name="map_basemap_satellite">Satélite</string>
+    <string name="map_legend_title">Calidad</string>
     <string name="live_rsrp">RSRP</string>
     <string name="live_rsrq">RSRQ</string>
     <string name="live_sinr">SINR</string>
@@ -119,7 +120,9 @@
     <string name="settings_distance">Distancia mínima</string>
     <string name="settings_distance_desc">No se guarda una muestra hasta haberse movido esta distancia (además del intervalo).</string>
     <string name="settings_simulation">Modo simulación</string>
-    <string name="settings_simulation_desc">Genera una ruta ficticia por Ibiza con señal variable. Útil para probar sin moverte. No usa GPS ni telefonía.</string>
+    <string name="detail_share_map">Compartir mapa</string>
+    <string name="detail_center_route">Centrar ruta</string>
+    <string name="settings_simulation_desc">Genera una ruta ficticia alrededor de tu última ubicación. Útil para probar sin moverte. Durante la simulación no se usa el GPS.</string>
     <string name="settings_operator">Operador preferido</string>
     <string name="settings_operator_desc">Si tienes varias SIM, se prioriza la que contenga este texto (por ejemplo, Digi). Déjalo vacío para usar la señal más fuerte.</string>
     <string name="settings_permissions">Permisos</string>
@@ -131,7 +134,7 @@
     <string name="settings_delete_all_body">Se eliminarán todas las rutas y muestras guardadas. No se puede deshacer.</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="settings_about">Acerca de</string>
-    <string name="settings_about_body">App personal para mapear la cobertura de Digi en Ibiza. Los datos se guardan solo en este móvil y las exportaciones se comparten cuando tú quieras. No hay servidores propios ni telemetría; si tienes activada la copia de seguridad de Android, el sistema puede incluir la base de datos en ella.</string>
+    <string name="settings_about_body">App personal para mapear la cobertura móvil en España. Los datos se guardan solo en este móvil y las exportaciones se comparten cuando tú quieras. No hay servidores propios ni telemetría; si tienes activada la copia de seguridad de Android, el sistema puede incluir la base de datos en ella.</string>
 
     <!-- Comunes -->
     <string name="common_cancel">Cancelar</string>

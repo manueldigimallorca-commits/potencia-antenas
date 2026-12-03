@@ -1,7 +1,7 @@
 # Potencia Antenas
 
-App Android personal para **mapear la cobertura real de Digi en Ibiza** mientras
-conduces: registra RSRP/RSRQ/SINR de 4G LTE y 5G NR (SA/NSA), los pinta en un
+App Android personal para **mapear la cobertura móvil real (Digi por defecto) en
+España** mientras conduces: registra RSRP/RSRQ/SINR de 4G LTE y 5G NR (SA/NSA), los pinta en un
 mapa vectorial y exporta la sesión a CSV, GeoJSON, un mapa HTML interactivo o un
 informe PDF.
 
@@ -15,16 +15,17 @@ genera el APK firmado y lo deja en una URL fija de Releases.
 - **Muestreo configurable** cada 1–10 s y con una distancia mínima de 0–100 m.
 - **Lectura de la celda real**: RSRP, RSRQ, SINR/RSSNR, nivel, PCI,
   EARFCN/NR-ARFCN, banda (B3, B20, B28, n78…), operador y SIM.
-- **Mapa vectorial** (OpenFreeMap Liberty, sin API key) con aspecto de Google
-  Maps. La ruta se pinta como una **línea continua coloreada por calidad** (sin
-  bolitas), con filtro "solo zonas débiles", **puntos opcionales** y **capa de
-  satélite**.
+- **Mapa en vivo** con tu ubicación real (marcador + halo de precisión) y una
+  **huella continua coloreada por calidad**, filtro "solo zonas débiles", puntos
+  opcionales y **capa de satélite**.
 - **Dual-SIM**: prioriza la SIM cuyo operador contenga "Digi" (configurable).
-- **Historial de rutas** con distancia, RSRP medio/mínimo, % de zonas débiles y
-  distribución por calidad.
+- **Historial de rutas** con distancia y duración; al abrir una sesión ves el
+  mapa a pantalla completa. Los informes exportados incluyen medias, distribución
+  por calidad y peores puntos.
 - **Exportación** CSV, GeoJSON, mapa HTML interactivo (ruta, filtros y tabla de
   peores puntos) e informe PDF con mapa estático, listo para WhatsApp.
-- **Modo simulación**: ruta ficticia por Ibiza para probar sin moverte.
+- **Modo simulación**: ruta ficticia alrededor de tu última ubicación para
+  probar sin moverte y en cualquier lugar.
 
 Escala RSRP:
 
@@ -82,9 +83,10 @@ Resumen:
    ("Digi") y, si quieres probar, activa **Modo simulación**.
 3. En **Mapa en vivo** pulsa **Iniciar grabación** y empieza a conducir.
 4. Al terminar, pulsa **Detener**. La ruta aparece en **Sesiones**.
-5. Abre una sesión para ver el mapa, estadísticas y los peores puntos; usa
-   **Exportar** para compartir CSV/GeoJSON, **Mapa HTML** (interactivo) o
-   **Informe PDF** (para WhatsApp o correo).
+5. Abre una sesión para ver el **mapa a pantalla completa** con la ruta
+   coloreada, la leyenda y los filtros para localizar calles y zonas con mala
+   cobertura. Usa **Compartir** para enviar el mapa HTML o **Exportar** para
+   CSV, GeoJSON, mapa HTML o PDF.
 
 Consejos:
 
@@ -154,7 +156,7 @@ app/src/main/java/com/manuelcoso/potenciaantenas/
   telephony/   lectura de celdas y selección de SIM
   location/    LocationManager del framework
   service/     foreground service + estado compartido
-  simulation/  ruta ficticia de Ibiza
+  simulation/  ruta ficticia alrededor de tu ubicación
   export/      CSV, GeoJSON, HTML interactivo, PDF
   ui/          pantallas Compose y mapa MapLibre
 ```

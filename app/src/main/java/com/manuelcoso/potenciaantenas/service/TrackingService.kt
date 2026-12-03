@@ -142,17 +142,35 @@ class TrackingService : Service() {
     }
 
     private fun startSimulation() {
-        val engine = SimulationEngine()
+        val lastKnown = runCatching { locationTracker.lastKnown() }.getOrNull()
+        val engine = SimulationEngine(
+            centerLat = lastKnown?.latitude ?: SimulationEngine.DEFAULT_CENTER_LAT,
+            centerLon = lastKnown?.longitude ?: SimulationEngine.DEFAULT_CENTER_LON,
+        )
         simulationJob = scope.launch {
             while (isActive && running) {
                 val fix = engine.next()
+                val now = System.currentTimeMillis()
+                TrackingController.update {
+                    it.copy(
+                        lastFix = LiveFix(
+                            lat = fix.lat,
+                            lon = fix.lon,
+                            accuracyM = 5f,
+                            bearingDeg = null,
+                            speedMps = fix.speedMps,
+                            timestampMs = now,
+                        ),
+                        waitingForFix = false,
+                    )
+                }
                 acceptSample(
                     lat = fix.lat,
                     lon = fix.lon,
                     accuracy = 5f,
                     speed = fix.speedMps,
                     cell = fix.cell,
-                    timestamp = System.currentTimeMillis(),
+                    timestamp = now,
                     simulated = true,
                     operator = "Digi (sim)",
                     simSlot = 0,
@@ -164,6 +182,20 @@ class TrackingService : Service() {
 
     private fun onLocation(location: Location) {
         if (!running || !isUsable(location)) return
+        val now = System.currentTimeMillis()
+        TrackingController.update {
+            it.copy(
+                lastFix = LiveFix(
+                    lat = location.latitude,
+                    lon = location.longitude,
+                    accuracyM = if (location.hasAccuracy()) location.accuracy else null,
+                    bearingDeg = if (location.hasBearing()) location.bearing else null,
+                    speedMps = if (location.hasSpeed()) location.speed else null,
+                    timestampMs = now,
+                ),
+                waitingForFix = false,
+            )
+        }
         val selected = CellSelector.select(readings, settings.preferredOperator)
         acceptSample(
             lat = location.latitude,
@@ -171,7 +203,7 @@ class TrackingService : Service() {
             accuracy = location.accuracy,
             speed = if (location.hasSpeed()) location.speed else null,
             cell = selected?.cell,
-            timestamp = System.currentTimeMillis(),
+            timestamp = now,
             simulated = false,
             operator = selected?.sim?.carrierName,
             simSlot = selected?.sim?.slotIndex,
