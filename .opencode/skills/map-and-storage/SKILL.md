@@ -70,13 +70,16 @@ No reconstruir GeoJSON con más puntos de los necesarios.
 `export/Formatters.kt`:
 - CSV: cabecera fija, `Locale.US`, escape de comas/comillas.
 - GeoJSON: FeatureCollection con propiedades (`rsrp_dbm`, `quality`, `band`...).
+- PNG (`PngReportBuilder`): imagen 1200×1280 con mapa estático, leyenda y
+  resumen mínimo; es la opción principal para WhatsApp.
 - HTML interactivo (`InteractiveHtmlFormatter`): MapLibre GL JS + estilo Liberty
-  incrustados en el archivo, datos en JSON, filtros por calidad/red, capa de
-  satélite, popups y tabla de peores puntos. Los assets viven en
-  `app/src/main/assets/maplibre/` (BSD-3-Clause).
-- PDF (`PdfReportBuilder`): A4 con mapa estático generado con `MapSnapshotter`
-  (Liberty), ruta y puntos dibujados con `pixelForLatLng`, resumen, distribución
-  y peores puntos. Si no hay red, genera el informe con un mapa esquemático.
+  incrustados, datos en JSON y **mapa estático en base64 como respaldo** para
+  visores sin WebGL. Botón "Mapa interactivo", filtros, satélite y panel
+  colapsable en móvil. Assets en `app/src/main/assets/maplibre/` (BSD-3-Clause).
+- PDF (`PdfReportBuilder`): una página A4 con mapa estático, leyenda y resumen
+  mínimo. Sin porcentajes ni tablas.
+- `StaticMapRenderer` unifica el mapa estático para PNG, PDF y el respaldo HTML:
+  MapSnapshotter (Liberty), respaldo satelital y mapa esquemático si no hay red.
 
 `MapBounds` calcula el recuadro geográfico con padding y tiene tests. Se usa en
 el HTML y en el PDF.

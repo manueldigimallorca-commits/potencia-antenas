@@ -75,6 +75,21 @@ class InteractiveHtmlFormatterTest {
     }
 
     @Test
+    fun `incluye mapa estatico embebido cuando se proporciona`() {
+        val stats = SessionStats.from(samples, session.startedAt, session.endedAt!!)
+        val html = InteractiveHtmlFormatter.build(
+            session = session,
+            stats = stats,
+            samples = samples,
+            maplibreJs = "/* maplibre-js */",
+            maplibreCss = "/* maplibre-css */",
+            staticMapPngBase64 = "AAAA",
+        )
+        assertTrue(html.contains("id=\"static-map\""))
+        assertTrue(html.contains("data:image/png;base64,AAAA"))
+    }
+
+    @Test
     fun `calcula los limites de la ruta`() {
         val html = html()
         assertTrue(html.contains("var BOUNDS = ["))

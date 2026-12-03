@@ -20,10 +20,11 @@ genera el APK firmado y lo deja en una URL fija de Releases.
   opcionales y **capa de satélite**.
 - **Dual-SIM**: prioriza la SIM cuyo operador contenga "Digi" (configurable).
 - **Historial de rutas** con distancia y duración; al abrir una sesión ves el
-  mapa a pantalla completa. Los informes exportados incluyen medias, distribución
-  por calidad y peores puntos.
-- **Exportación** CSV, GeoJSON, mapa HTML interactivo (ruta, filtros y tabla de
-  peores puntos) e informe PDF con mapa estático, listo para WhatsApp.
+  mapa a pantalla completa. La imagen PNG y el PDF son minimalistas; los datos
+  completos quedan en CSV/GeoJSON.
+- **Exportación** CSV, GeoJSON, **imagen PNG** (para WhatsApp), mapa HTML
+  interactivo e informe PDF. La vista principal de una sesión es solo el mapa;
+  los porcentajes y tablas no se muestran ahí.
 - **Modo simulación**: ruta ficticia alrededor de tu última ubicación para
   probar sin moverte y en cualquier lugar.
 
@@ -85,8 +86,8 @@ Resumen:
 4. Al terminar, pulsa **Detener**. La ruta aparece en **Sesiones**.
 5. Abre una sesión para ver el **mapa a pantalla completa** con la ruta
    coloreada, la leyenda y los filtros para localizar calles y zonas con mala
-   cobertura. Usa **Compartir** para enviar el mapa HTML o **Exportar** para
-   CSV, GeoJSON, mapa HTML o PDF.
+   cobertura. El icono **Compartir** genera una **imagen PNG** lista para
+   WhatsApp; el menú permite PDF, HTML, CSV y GeoJSON.
 
 Consejos:
 

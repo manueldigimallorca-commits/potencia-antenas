@@ -1,10 +1,13 @@
 package com.manuelcoso.potenciaantenas.export
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Base64
 import androidx.core.content.FileProvider
 import com.manuelcoso.potenciaantenas.data.analytics.SessionStats
 import com.manuelcoso.potenciaantenas.data.repository.SessionRepository
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -15,6 +18,7 @@ enum class ExportFormat(val extension: String, val mimeType: String) {
     GEOJSON("geojson", "application/geo+json"),
     HTML("html", "text/html"),
     PDF("pdf", "application/pdf"),
+    PNG("png", "image/png"),
 }
 
 class ExportManager(
@@ -24,6 +28,7 @@ class ExportManager(
 
     private val maplibreJs: String by lazy { readAsset("maplibre/maplibre-gl.js") }
     private val maplibreCss: String by lazy { readAsset("maplibre/maplibre-gl.css") }
+    private val mapRenderer = StaticMapRenderer(context)
 
     suspend fun export(sessionId: Long, format: ExportFormat): File {
         val session = repository.getSession(sessionId)
@@ -36,30 +41,47 @@ class ExportManager(
         val directory = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(directory, fileName(session.name, startedAt, format))
 
-        when (format) {
-            ExportFormat.CSV -> file.writeText(CsvFormatter.build(samples), Charsets.UTF_8)
-            ExportFormat.GEOJSON -> file.writeText(
-                GeoJsonFormatter.build(session, samples),
-                Charsets.UTF_8,
-            )
+        val needsMap = format == ExportFormat.HTML ||
+            format == ExportFormat.PDF ||
+            format == ExportFormat.PNG
+        val mapImage = if (needsMap) mapRenderer.render(samples) else null
 
-            ExportFormat.HTML -> file.writeText(
-                InteractiveHtmlFormatter.build(
+        try {
+            when (format) {
+                ExportFormat.CSV -> file.writeText(CsvFormatter.build(samples), Charsets.UTF_8)
+                ExportFormat.GEOJSON -> file.writeText(
+                    GeoJsonFormatter.build(session, samples),
+                    Charsets.UTF_8,
+                )
+
+                ExportFormat.HTML -> file.writeText(
+                    InteractiveHtmlFormatter.build(
+                        session = session,
+                        stats = stats,
+                        samples = samples,
+                        maplibreJs = maplibreJs,
+                        maplibreCss = maplibreCss,
+                        staticMapPngBase64 = mapImage?.bitmap?.toBase64Png(),
+                    ),
+                    Charsets.UTF_8,
+                )
+
+                ExportFormat.PDF -> PdfReportBuilder().write(
                     session = session,
                     stats = stats,
-                    samples = samples,
-                    maplibreJs = maplibreJs,
-                    maplibreCss = maplibreCss,
-                ),
-                Charsets.UTF_8,
-            )
+                    mapImage = mapImage,
+                    target = file,
+                )
 
-            ExportFormat.PDF -> PdfReportBuilder(context).write(
-                session = session,
-                stats = stats,
-                samples = samples,
-                target = file,
-            )
+                ExportFormat.PNG -> PngReportBuilder().write(
+                    session = session,
+                    stats = stats,
+                    mapImage = mapImage,
+                    target = file,
+                )
+            }
+        } finally {
+            mapImage?.bitmap?.recycle()
         }
         return file
     }
@@ -69,6 +91,12 @@ class ExportManager(
         context.packageName + ".fileprovider",
         file,
     )
+
+    private fun Bitmap.toBase64Png(): String {
+        val output = ByteArrayOutputStream()
+        compress(Bitmap.CompressFormat.PNG, 100, output)
+        return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+    }
 
     private fun readAsset(path: String): String =
         context.assets.open(path).bufferedReader().use { it.readText() }

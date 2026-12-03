@@ -107,6 +107,7 @@
     <string name="export_geojson">GeoJSON</string>
     <string name="export_html">Mapa HTML</string>
     <string name="export_pdf">Informe PDF</string>
+    <string name="export_png">Imagen PNG</string>
     <string name="share">Compartir</string>
     <string name="share_title">Compartir sesión</string>
     <string name="export_error">No se pudo generar el archivo.</string>
@@ -121,6 +122,7 @@
     <string name="settings_distance_desc">No se guarda una muestra hasta haberse movido esta distancia (además del intervalo).</string>
     <string name="settings_simulation">Modo simulación</string>
     <string name="detail_share_map">Compartir mapa</string>
+    <string name="detail_share_image">Compartir imagen</string>
     <string name="detail_center_route">Centrar ruta</string>
     <string name="settings_simulation_desc">Genera una ruta ficticia alrededor de tu última ubicación. Útil para probar sin moverte. Durante la simulación no se usa el GPS.</string>
     <string name="settings_operator">Operador preferido</string>

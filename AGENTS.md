@@ -102,7 +102,7 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
   primera capa de símbolos para conservar las etiquetas.
 - La pantalla de una sesión es **mapa a pantalla completa**: ruta coloreada,
   leyenda, filtros de zonas débiles/puntos y centrado. No mostrar resúmenes de
-  % ni tablas en la vista principal; esos datos van en las exportaciones.
+  % ni tablas en la vista principal; esos datos quedan en CSV/GeoJSON.
 - La ruta se dibuja como **línea segmentada coloreada por RSRP**
   (`data/analytics/RouteSegments.kt`), con suavizado y cortes en huecos de GPS.
   Los puntos son opcionales (`showPoints`, desactivado por defecto), pequeños y
@@ -117,8 +117,9 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
   detalle).
 - Exportaciones a `cacheDir/exports` y compartir con `FileProvider`. No pedir
   permiso de almacenamiento.
-- Formatos: CSV y GeoJSON (datos), HTML interactivo (mapa + informe) y PDF A4
-  (mapa estático + resumen + peores puntos).
+- Formatos: CSV y GeoJSON (datos), **PNG** (imagen para WhatsApp), HTML
+  interactivo con respaldo estático y PDF de una página con mapa + resumen
+  mínimo. La imagen/PDF no llevan porcentajes ni tablas.
 
 ## 8. Tests y calidad
 

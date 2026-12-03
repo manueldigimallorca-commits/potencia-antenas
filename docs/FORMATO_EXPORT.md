@@ -41,38 +41,50 @@ agrega al final y se actualiza este documento y los tests.
 Se puede abrir en [geojson.io](https://geojson.io), QGIS o kepler.gl. Los puntos
 están coloreados por `quality` si se usa una capa con estilo por atributo.
 
+## Imagen PNG (para WhatsApp)
+
+La opción principal para compartir con el coordinador. Es una imagen
+`1200 × 1280` con fondo claro y:
+
+- cabecera: sesión, fecha y operador;
+- **mapa estático** de la ruta con la línea coloreada por calidad;
+- leyenda de colores;
+- resumen mínimo: muestras, distancia y duración.
+
+No lleva porcentajes ni tablas. WhatsApp la muestra directamente, sin depender
+de WebGL ni de abrir un visor de documentos.
+
+El mapa se genera con `MapSnapshotter` (Liberty) y, si no hay red, se dibuja un
+**mapa esquemático** con la forma de la ruta para que la imagen nunca quede en
+blanco. Atribución incluida.
+
 ## Mapa HTML interactivo
 
-Un solo archivo `.html` con todo incrustado (MapLibre GL JS, CSS y las muestras
-en JSON). Al abrirlo en un navegador:
+Un solo archivo `.html` con todo incrustado: CSS, MapLibre GL JS, las muestras en
+JSON y una **imagen estática del mapa en base64**.
 
-- mapa vectorial OpenFreeMap Liberty con zoom y arrastre;
-- ruta como **línea coloreada por calidad** (sin bolitas) y puntos opcionales
-  pequeños, sin borde;
-- popup por punto: hora, RSRP, RSRQ, SINR, banda, red, PCI y operador;
-- casilla "Solo zonas débiles" y "Mostrar puntos" (desactivada por defecto);
-- leyenda de colores y resumen (muestras, distancia, duración, RSRP
-  medio/mínimo) en el panel;
-- botón **Satélite** (Esri World Imagery) y **Centrar ruta**;
-- resumen (muestras, distancia, duración, RSRP medio/mínimo, % débil) y tabla de
-  los 30 peores puntos.
+- Al abrirlo, se ve primero la **imagen estática** con la ruta; funciona aunque
+  el visor no soporte WebGL (por ejemplo, el navegador interno de WhatsApp).
+- Botón **“Mapa interactivo”**: oculta la imagen y activa zoom, arrastre,
+  popups, filtros y satélite. Requiere internet para las teselas.
+- Panel **colapsable** (en móvil empieza cerrado) para no tapar el mapa.
+- Resumen mínimo: muestras, distancia y duración; sin porcentajes.
+- Filtros “Solo zonas débiles” y “Mostrar puntos” (desactivado por defecto).
 
-No necesita CDN ni cuenta: el JavaScript va dentro del archivo. Solo las teselas
-del mapa se descargan al abrirlo, así que **necesita internet**; los datos y el
-informe siguen visibles sin conexión. Atribución: © OpenStreetMap · OpenFreeMap ·
-OpenMapTiles (y © Esri, Maxar con satélite).
+Se puede abrir en Chrome/PC para explorar o enviar por correo. Atribución:
+© OpenStreetMap · OpenFreeMap · OpenMapTiles (y © Esri, Maxar con satélite).
 
 ## Informe PDF
 
-PDF A4 generado en el móvil, pensado para enviar por WhatsApp o correo:
+PDF A4 de **una página**, pensado para WhatsApp o correo:
 
-- página 1: cabecera, mapa estático de la ruta (estilo Liberty) con la **ruta
-  coloreada por calidad** (sin puntos), resumen y distribución por calidad con
-  barras;
-- página 2: tabla de los 30 peores puntos (hora, RSRP, banda, red, calidad y
-  posición).
+- cabecera con sesión, fecha y operador;
+- mapa estático de la ruta con la **línea coloreada**;
+- leyenda de colores;
+- resumen mínimo: muestras, distancia y duración.
 
-El mapa se genera con `MapSnapshotter`; si no hay conexión al crearlo, el PDF
-sale igualmente con un recuadro "Mapa no disponible" y el resto de datos.
-Atribución incluida bajo el mapa.
+Sin porcentajes, sin distribución y sin tablas de peores puntos. Si no hay
+conexión al generar el mapa, se usa el mapa esquemático. Atribución incluida
+bajo el mapa.
+
 

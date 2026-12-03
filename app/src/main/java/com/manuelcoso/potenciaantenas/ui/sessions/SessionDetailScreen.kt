@@ -141,12 +141,12 @@ fun SessionDetailScreen(
                     )
                 }
                 IconButton(
-                    onClick = { export(ExportFormat.HTML) },
+                    onClick = { export(ExportFormat.PNG) },
                     enabled = session != null && !busy,
                 ) {
                     Icon(
                         imageVector = Icons.Default.Share,
-                        contentDescription = stringResource(R.string.detail_share_map),
+                        contentDescription = stringResource(R.string.detail_share_image),
                     )
                 }
                 Box {
@@ -158,10 +158,10 @@ fun SessionDetailScreen(
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.export_html)) },
+                            text = { Text(stringResource(R.string.export_png)) },
                             onClick = {
                                 menuOpen = false
-                                export(ExportFormat.HTML)
+                                export(ExportFormat.PNG)
                             },
                         )
                         DropdownMenuItem(
@@ -169,6 +169,13 @@ fun SessionDetailScreen(
                             onClick = {
                                 menuOpen = false
                                 export(ExportFormat.PDF)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.export_html)) },
+                            onClick = {
+                                menuOpen = false
+                                export(ExportFormat.HTML)
                             },
                         )
                         DropdownMenuItem(

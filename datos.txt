@@ -1,49 +1,213 @@
-# ROL Y OBJETIVO PRINCIPAL
-Actúa como un Arquitecto de Software Senior especializado en Android Nativo (Kotlin), sistemas de telemetría RF/celular y flujos de trabajo automatizados CI/CD con agentes de IA (OpenCode / Claude Code / Codex).
+# ESPECIFICACIÓN VIGENTE — POTENCIA ANTENAS
 
-Mi objetivo es crear una **aplicación nativa de Android** para uso personal que mida y mapee en tiempo real la potencia y calidad real de la cobertura móvil **4G LTE y 5G NR (SA/NSA)** mientras me desplazo, pintando los resultados en un mapa interactivo.
+Última actualización: 03/12/2026
+Este documento sustituye al brief inicial. Las decisiones de producto y técnicas
+ya están cerradas; no hace falta repetir la entrevista de la Fase 1 salvo que
+aparezca una ambigüedad nueva.
 
-No quiero instalar Android Studio ni compilar localmente en mi PC. El flujo de despliegue debe basarse en **GitHub + GitHub Actions**: cada vez que se suba código al repositorio, un workflow debe compilar automáticamente el archivo `.apk` y publicarlo en una URL única/fija de **GitHub Releases** (o enlace directo), de modo que al abrir ese enlace desde el navegador de mi móvil Android pueda descargar e instalar la app directamente.
+## 1. Objetivo
 
----
+Aplicación Android nativa de uso personal para **medir, mapear y compartir la
+cobertura móvil real** (4G LTE y 5G NR SA/NSA) mientras se conduce o se camina.
 
-# FASE 1: ENTREVISTA DE CONFIGURACIÓN (OBLIGATORIO ANTES DE ACTUAR)
-Antes de generar archivos, carpetas o código, **hazme todas las preguntas técnicas y de producto que consideres necesarias** para cerrar cualquier ambigüedad sobre:
-1. Preferencias de interfaz, visualización de mapa y exportación de datos (CSV, GeoJSON, historial).
-2. Comportamiento en segundo plano, frecuencia de muestreo (por tiempo o distancia) y gestión de batería.
-3. Configuración de Dual-SIM, operadores y umbrales de señal.
-4. Detalles del repositorio de GitHub (nombre, visibilidad, firma del APK para actualizaciones sin desinstalar).
-5. Preferencias específicas sobre la estructura del *harness* de agentes que voy a usar.
+- No es una app exclusiva de Ibiza: debe funcionar en **toda España** (Mallorca,
+  Formentera, península y cualquier otra zona).
+- Operador preferido por defecto: **Digi**, configurable.
+- Los datos se guardan en el móvil y se exportan cuando el usuario quiera.
+- Sin backend propio, sin cuentas y sin Google Play Services.
 
-Espera mis respuestas antes de pasar a la Fase 2.
+Repositorio: `https://github.com/manueldigimallorca-commits/potencia-antenas`
+Descarga fija:
+`https://github.com/manueldigimallorca-commits/potencia-antenas/releases/latest/download/potencia-antenas.apk`
 
----
+## 2. Contexto de uso
 
-# FASE 2: CREACIÓN DEL HARNESS Y ARQUITECTURA DEL PROYECTO
-Una vez respondidas mis preguntas, deberás diseñar y generar la estructura completa del proyecto y su **harness de desarrollo asistido por IA** para que cualquier agente (OpenCode, Claude, Codex) pueda trabajar de forma autónoma y sin errores:
+- Móvil con **Android 16**; minSdk 31, targetSdk 35.
+- Uso personal, en coche y a pie, con Dual-SIM habitual.
+- No se instala Android Studio ni se compila en el PC: GitHub Actions compila,
+  firma y publica el APK.
+- Los informes se comparten con un coordinador por WhatsApp, correo o enlace.
 
-## 1. Archivos del Harness (Contexto, Reglas y Skills)
-Crea un sistema de documentación y reglas estricto en el repositorio que incluya:
-- **`AGENTS.md` (y enlace/copia compatible como `CLAUDE.md`):** Constitución del proyecto con arquitectura obligatoria (MVVM + Jetpack Compose + Clean Architecture), convenciones de código, reglas de manejo de permisos y prohibiciones explícitas.
-- **Carpeta `.opencode/skills/` (o equivalente modular `.ai/skills/`):**
-  - `telephony-rf-scanner.md`: Especificación técnica de `TelephonyManager`, `TelephonyCallback`, extracción de `CellInfoNr` (5G) y `CellInfoLte` (4G), métricas RSRP, RSRQ, RSSNR, PCI, banda/frecuencia y manejo de estados sin señal o Dual-SIM.
-  - `background-location-service.md`: Implementación de `ForegroundService` con notificación persistente, `FusedLocationProviderClient`, wake-locks seguros y optimización de batería en movimiento.
-  - `map-and-storage.md`: Persistencia local con Room (SQLite), esquemas de base de datos, renderizado de rutas/puntos/heatmaps con mapas gratuitos sin API Keys de pago (ej. **OSMdroid / OpenStreetMap** o MapLibre) y exportación de sesiones.
-  - `ci-cd-apk-release.md`: Configuración de Gradle headless, firma automática de APK (usando Keystore en GitHub Secrets para mantener la firma entre versiones) y publicación automática en GitHub Releases.
-- **Configuración de proyecto y entorno:** Archivos de configuración para OpenCode/agentes, `.gitignore` limpio para Android/Gradle, y plantillas de verificación/tests unitarios para validar el parser de señal sin necesidad de hardware físico.
+## 3. Requisitos funcionales
 
-## 2. Requisitos Técnicos No Negociables de la App
-- **Lenguaje y UI:** 100% Kotlin + Jetpack Compose (Material 3), minSdk 29 (Android 10) o superior para soporte completo de APIs 5G NR (`CellInfoNr`).
-- **Permisos críticos bien gestionados:** Flujo elegante en UI para solicitar `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `READ_PHONE_STATE`, `FOREGROUND_SERVICE_LOCATION` y `POST_NOTIFICATIONS`.
-- **Mapas sin fricción:** Cero dependencias de Google Maps SDK que requieran tarjeta de crédito o facturación en Google Cloud; usar soluciones abiertas (OSMdroid / MapLibre) con soporte de caché offline.
-- **Escala estándar de color por RSRP (dBm):**
-  - Excelente: `>= -80 dBm`
-  - Buena: `-81 a -95 dBm`
-  - Regular / Pobre: `-96 a -110 dBm`
-  - Crítica / Sin cobertura: `< -110 dBm`
-- **Pipeline GitHub Actions (`.github/workflows/build-release.yml`):** Debe compilar el APK en cada push a `main` (o mediante tag/dispatch), firmar el APK para permitir actualizaciones encima de la versión instalada sin perder datos, y dejar el `.apk` accesible en una URL predecible y directa para descarga móvil.
+### 3.1 Grabación en vivo
 
----
+- Servicio en primer plano con notificación permanente; sigue grabando con la
+  pantalla apagada.
+- **Ubicación real en tiempo real**: el marcador se actualiza con cada fix del
+  GPS, no solo cuando se guarda una muestra.
+- **Halo de precisión GPS** alrededor del marcador (círculo real en metros).
+- **Huella/rastro continuo coloreado por calidad** (verde → rojo); no usar una
+  nube de círculos. Los puntos son opcionales y sin borde, desactivados por
+  defecto.
+- Tramo provisional entre la última muestra guardada y la posición actual para
+  que el rastro parezca continuo.
+- Seguimiento automático de la posición; si el usuario arrastra el mapa se
+  desactiva y aparece el botón **Centrar**.
+- Muestreo configurable: cada **1–10 s** y con **0–100 m** de distancia mínima.
+  Valores por defecto: 2 s y 10 m.
+- Lectura de celda servidora: RSRP, RSRQ, SINR/RSSNR, nivel, PCI, EARFCN/NR-ARFCN,
+  banda, operador, SIM y tipo de red.
+- Dual-SIM: se prioriza la SIM cuyo operador contenga el texto configurado
+  (por defecto “Digi”); si no hay coincidencia, se usa la celda más fuerte.
+- Los tramos sin datos de radio se dibujan en gris para no perder la huella.
+- La notificación muestra operador/red, RSRP y número de muestras.
 
-# INSTRUCCIÓN DE INICIO
-Confirma que has entendido toda la arquitectura y **comienza ahora mismo con la Fase 1 haciéndome las preguntas necesarias** para configurar el harness y el proyecto a mi medida.
+### 3.2 Historial y detalle de sesión
+
+- Lista de sesiones con fecha, operador, muestras, distancia y duración.
+  **Sin porcentajes de calidad ni tablas en la lista.**
+- Al abrir una sesión: **mapa a pantalla completa**, protagonista absoluto.
+  - Mapa de calles vectorial, zoom y arrastre hasta nivel de calle, barrio,
+    localidad o zona.
+  - Ruta coloreada por calidad y leyenda de colores.
+  - Filtros flotantes: **Solo zonas débiles**, **Puntos** (opcional) y
+    **Centrar ruta**.
+  - Capa de **satélite** opcional.
+  - Barra superior: nombre/fecha, volver, **Compartir mapa**, menú de exportación
+    y eliminar.
+- **No mostrar en la vista principal** resumen de %, distribución de calidad ni
+  tabla de peores puntos. Esos datos van en las exportaciones para el
+  coordinador.
+
+### 3.3 Exportación y compartición
+
+- **PNG** (opción principal para WhatsApp): una imagen con cabecera, mapa
+  estático de la ruta, leyenda y resumen mínimo (muestras, distancia, duración).
+  Sin porcentajes ni tablas; se ve directamente en el chat.
+- **PDF**: una página A4 con el mismo mapa estático, leyenda y resumen mínimo.
+- **CSV**: datos crudos por muestra.
+- **GeoJSON**: ruta y puntos con propiedades de calidad.
+- **Mapa HTML interactivo**: un único archivo con una **imagen estática del mapa
+  embebida** (visible aunque el visor no soporte WebGL) y botón para activar el
+  mapa interactivo con MapLibre, filtros, satélite y popups.
+- Compartir con el menú de Android mediante `FileProvider`.
+- El icono **Compartir** genera el PNG y abre el menú de compartir en un toque;
+  el menú de la sesión ofrece PNG, PDF, HTML, CSV y GeoJSON.
+
+### 3.4 Modo simulación
+
+- Genera una ruta ficticia **alrededor de la última ubicación conocida**, para
+  probar en cualquier lugar de España sin moverse.
+- Si no hay ubicación previa, usa un centro neutro (España) sin nombres de
+  ciudades.
+- No usa telefonía real durante la simulación.
+- Sirve para probar el marcador, el rastro, las exportaciones y el PDF.
+
+### 3.5 Ajustes
+
+- Intervalo de muestreo y distancia mínima.
+- Operador preferido (texto libre, por defecto “Digi”).
+- Modo simulación.
+- Estado de permisos y acceso a los ajustes del sistema.
+- Borrado de todas las sesiones.
+- “Acerca de” genérico para España, sin menciones a ubicaciones concretas.
+
+### 3.6 Permisos
+
+- `ACCESS_FINE_LOCATION` y `ACCESS_COARSE_LOCATION`.
+- `READ_PHONE_STATE` para operador/SIM y datos de celda.
+- `POST_NOTIFICATIONS` (opcional pero recomendado).
+- `FOREGROUND_SERVICE` y `FOREGROUND_SERVICE_LOCATION`.
+- **No** solicitar `ACCESS_BACKGROUND_LOCATION`: el servicio en primer plano de
+  tipo `location` no lo necesita.
+
+### 3.7 Escala de color RSRP
+
+| Calidad | RSRP |
+|---|---|
+| Excelente | ≥ −80 dBm |
+| Buena | −81 a −95 dBm |
+| Regular / pobre | −96 a −110 dBm |
+| Crítica / sin cobertura | < −110 dBm |
+| Sin datos | desconocido (gris) |
+
+## 4. Requisitos técnicos
+
+- **Kotlin + Jetpack Compose Material 3**, MVVM + Clean ligera.
+- `minSdk 31`, `targetSdk 35`, `applicationId com.manuelcoso.potenciaantenas`.
+- Room para sesiones/muestras y DataStore para ajustes.
+- Ubicación con `LocationManager` del framework (sin Google Play Services).
+- Telefonía con `TelephonyManager` + `TelephonyCallback` (API 31+), por SIM.
+- Mapas:
+  - App y PDF: **MapLibre Native** con estilo vectorial **OpenFreeMap Liberty**
+    y capa opcional de satélite **Esri World Imagery**.
+  - HTML: **MapLibre GL JS** incrustado en el APK, con el mismo estilo.
+  - Sin Google Maps, sin Firebase y sin API keys de pago.
+- PDF generado en el móvil con `PdfDocument` y mapa estático con
+  `MapSnapshotter` (con respaldo satelital si OpenFreeMap falla).
+- Exportaciones en `cacheDir/exports` y compartición con `FileProvider`.
+- Test unitarios JVM para umbrales, bandas, Geo, estadísticas, segmentos de ruta,
+  bounds, simulación, polígono de precisión y formateadores.
+- Textos de UI en `strings.xml`, en español.
+- Sin dependencias que envíen datos a servidores; la app solo descarga teselas
+  del mapa.
+
+## 5. CI/CD y firma
+
+- Repositorio público en GitHub.
+- Workflow `.github/workflows/build-release.yml` en push a `main`, tags `v*`,
+  pull requests y `workflow_dispatch`.
+- Pasos: JDK 21, Android SDK 35, tests, lint, `assembleRelease`, firma y
+  publicación en GitHub Releases.
+- Secretos: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+- Asset fijo: `potencia-antenas.apk`; URL `/releases/latest/download/...`.
+- `versionCode` = `github.run_number`; `versionName` = tag o `1.0.<run>`.
+- Keystore **fuera del repositorio**, con copia de seguridad. Si se cambia la
+  firma, hay que desinstalar la app anterior; no se puede actualizar encima.
+- Keystore actual con metadatos neutros: `L=Spain, ST=Spain, C=ES`. Certificado
+  SHA-256: `62aefacffd44a1b9fde0d89c0cac6f230e754ff9b26cf7b7d0441f8bf24f1368`.
+- Última versión publicada al actualizar este documento: **1.0.7 (versionCode 7)**.
+
+## 6. Harness de agentes
+
+- `AGENTS.md` como constitución; `CLAUDE.md` lo importa.
+- Skills en `.opencode/skills/`:
+  - `telephony-rf-scanner`
+  - `background-location-service`
+  - `map-and-storage`
+  - `ci-cd-apk-release`
+- Reglas clave:
+  - No commitear keystore, secretos ni `local.properties`.
+  - No añadir Google Maps, Firebase ni servicios con facturación.
+  - No pedir `ACCESS_BACKGROUND_LOCATION`.
+  - No romper la escala RSRP ni las columnas del CSV/GeoJSON sin tests.
+  - Antes de terminar: `testDebugUnitTest`, `lintDebug` y `assembleRelease`.
+  - La pantalla de sesión es mapa-first; no reintroducir estadísticas en ella.
+  - Cualquier texto nuevo debe ser genérico para España.
+
+## 7. UI/UX
+
+- Idioma español, Material 3, modo claro/oscuro según el sistema.
+- Estética limpia: mapa como protagonista, tarjetas discretas, leyenda clara.
+- Colores centralizados en `SignalPalette` y `ui/theme/Theme.kt`.
+- Sin “bolitas” con borde: la huella es una línea; los puntos son opcionales.
+- El usuario debe poder identificar calles, barrios y localidades con problemas
+  haciendo zoom sobre la sesión.
+
+## 8. Limitaciones conocidas
+
+- **5G NSA**: algunos fabricantes no exponen `CellInfoNr` aunque el icono 5G
+  aparezca; la app muestra LTE y no inventa métricas.
+- No se puede leer la potencia de transmisión del móvil.
+- El mapa en vivo, el HTML y el PDF necesitan internet para las teselas; los
+  datos se graban igualmente sin conexión.
+- No se descargan mapas offline en masa (política de OpenFreeMap/Esri).
+- El APK se actualiza manualmente desde Releases; Play Protect avisará.
+- La detección SA/NSA es heurística (NR + LTE ⇒ NSA).
+- Si cambia el keystore, la app anterior debe desinstalarse y se pierden sus
+  datos locales.
+
+## 9. Criterios de aceptación
+
+1. En una grabación real se ve el marcador GPS con halo y la huella coloreada,
+   aunque no se guarde una muestra en ese instante.
+2. Al abrir una sesión se ve el mapa a pantalla completa con la ruta, la leyenda
+   y los filtros; no aparecen porcentajes ni tablas.
+3. El modo simulación funciona alrededor de la ubicación del usuario en Mallorca,
+   Formentera, la península o cualquier punto de España, sin nombres fijos.
+4. Se pueden exportar y compartir CSV, GeoJSON, **PNG** (imagen para WhatsApp),
+   HTML con respaldo estático y PDF minimalista.
+5. El workflow de GitHub termina en verde, publica el APK firmado en la URL fija
+   y los tests/lint pasan.
+6. No queda ninguna referencia a Ibiza en la app ni en la documentación.

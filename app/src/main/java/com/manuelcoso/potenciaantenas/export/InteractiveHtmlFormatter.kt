@@ -12,9 +12,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Informe HTML autocontenido: el mapa vectorial (MapLibre GL JS + OpenFreeMap
- * Liberty) y los datos van dentro del archivo. Solo las teselas y el estilo se
- * descargan al abrirlo. La capa de satélite es opcional.
+ * Informe HTML: mapa estático embebido (visible siempre) y mapa interactivo
+ * opcional con MapLibre GL JS. Pensado para que WhatsApp muestre el mapa aunque
+ * su visor no soporte WebGL, y para abrirse en Chrome/PC cuando se quiera
+ * explorar.
  */
 object InteractiveHtmlFormatter {
 
@@ -28,6 +29,7 @@ object InteractiveHtmlFormatter {
         samples: List<SampleEntity>,
         maplibreJs: String,
         maplibreCss: String,
+        staticMapPngBase64: String? = null,
     ): String {
         val bounds = MapBounds.of(samples)
         val boundsLiteral = bounds?.let {
@@ -43,14 +45,17 @@ object InteractiveHtmlFormatter {
             ?: stats.operators.firstOrNull()
             ?: "—"
         val safeName = escape(session.name)
-        val avg = stats.avgRsrp?.let { fmt(it, 0) + " dBm" } ?: "—"
-        val min = stats.minRsrp?.let { "$it dBm" } ?: "—"
-        val weak = fmt(stats.weakPercent, 0) + "%"
         val distance = fmt(stats.distanceMeters / 1000.0, 1) + " km"
         val duration = formatDuration(stats.durationMs)
         val data = dataJson(samples)
         val segmentsLiteral = segmentsJson(samples)
         val jsSafe = maplibreJs.replace("</script", "<\\/script")
+        val hasStatic = staticMapPngBase64 != null
+        val staticImageTag = if (staticMapPngBase64 != null) {
+            """<img id="static-map" alt="Mapa de la ruta" src="data:image/png;base64,$staticMapPngBase64">"""
+        } else {
+            ""
+        }
 
         return """
 <!doctype html>
@@ -63,100 +68,100 @@ object InteractiveHtmlFormatter {
 $maplibreCss
 html, body { margin: 0; height: 100%; background: #eef2ee; }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #14211a; }
-#map { position: absolute; inset: 0; }
+#map { position: absolute; inset: 0; z-index: 1; }
+#static-map {
+  position: absolute; inset: 0; z-index: 5;
+  width: 100%; height: 100%; object-fit: contain;
+  background: #eef2ee;
+}
 .panel {
   position: absolute; z-index: 20; top: 12px; left: 12px; width: 330px;
   max-height: calc(100vh - 24px); overflow: auto;
-  background: rgba(255,255,255,.96); border-radius: 14px;
-  box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 14px 16px;
+  background: rgba(255,255,255,.97); border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 12px 14px;
 }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .kicker { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #0B6B4F; font-weight: 700; }
-h1 { font-size: 18px; line-height: 1.2; margin: 4px 0 2px; word-break: break-word; }
+#panelToggle {
+  border: 1px solid #c9d6cd; background: #fff; border-radius: 999px;
+  padding: 3px 10px; font-size: 11px; font-weight: 600; cursor: pointer; color: #14211a;
+}
+.panel.collapsed #panel-body { display: none; }
+h1 { font-size: 18px; line-height: 1.2; margin: 8px 0 2px; word-break: break-word; }
 .meta { font-size: 12px; color: #5b6b61; margin-bottom: 10px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
 .stat { background: #f3f7f4; border-radius: 9px; padding: 7px 8px; }
 .stat .k { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: #5b6b61; }
 .stat .v { font-size: 13px; font-weight: 700; margin-top: 1px; }
-.filters { border-top: 1px solid #e3ebe5; padding-top: 10px; }
+.filters { border-top: 1px solid #e3ebe5; padding-top: 8px; }
 .flabel { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #5b6b61; margin: 6px 0 4px; }
 label.chk { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 2px 0; cursor: pointer; }
 .legend-row { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 1px 0; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.actions { display: flex; gap: 8px; margin-top: 10px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 button {
-  flex: 1; border: 1px solid #c9d6cd; background: #fff; color: #14211a;
+  flex: 1 1 90px; border: 1px solid #c9d6cd; background: #fff; color: #14211a;
   border-radius: 999px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 button:hover { background: #eef4ef; }
-details { margin-top: 10px; border-top: 1px solid #e3ebe5; padding-top: 8px; }
-summary { font-size: 12px; font-weight: 700; cursor: pointer; color: #0B6B4F; }
-.tablewrap { max-height: 190px; overflow: auto; margin-top: 6px; }
-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-th, td { text-align: left; padding: 3px 4px; border-bottom: 1px solid #eef2ee; white-space: nowrap; }
-th { color: #5b6b61; font-weight: 600; }
-.pill { color: #fff; border-radius: 999px; padding: 1px 6px; font-size: 10px; font-weight: 700; }
+.note { font-size: 10px; color: #5b6b61; margin-top: 8px; line-height: 1.4; }
 #attr {
   position: absolute; z-index: 20; right: 10px; bottom: 10px;
-  background: rgba(255,255,255,.9); border-radius: 6px; padding: 4px 7px;
+  background: rgba(255,255,255,.92); border-radius: 6px; padding: 4px 7px;
   font-size: 10px; color: #405046;
 }
-#err {
-  display: none; position: absolute; z-index: 30; left: 50%; top: 14px; transform: translateX(-50%);
-  background: #B3261E; color: #fff; border-radius: 999px; padding: 7px 14px; font-size: 12px;
-}
-.note { font-size: 10px; color: #5b6b61; margin-top: 8px; line-height: 1.4; }
 @media (max-width: 720px) {
-  .panel { width: calc(100vw - 24px); max-height: 44vh; }
+  .panel {
+    top: auto; left: 12px; right: 12px; bottom: 40px;
+    width: auto; max-height: 38vh;
+  }
+  .panel.collapsed { max-height: none; }
   .stats { grid-template-columns: repeat(3, 1fr); }
 }
 </style>
 </head>
 <body>
 <div id="map"></div>
+$staticImageTag
 
 <div class="panel">
-  <div class="kicker">Potencia Antenas · cobertura móvil</div>
-  <h1>$safeName</h1>
-  <div class="meta">$date · ${escape(operator)}</div>
-
-  <div class="stats">
-    <div class="stat"><div class="k">Muestras</div><div class="v">${stats.sampleCount}</div></div>
-    <div class="stat"><div class="k">Distancia</div><div class="v">$distance</div></div>
-    <div class="stat"><div class="k">Duración</div><div class="v">$duration</div></div>
-    <div class="stat"><div class="k">RSRP medio</div><div class="v">$avg</div></div>
-    <div class="stat"><div class="k">RSRP mínimo</div><div class="v">$min</div></div>
-    <div class="stat"><div class="k">Zonas débiles</div><div class="v">$weak</div></div>
+  <div class="panel-head">
+    <span class="kicker">Potencia Antenas · cobertura móvil</span>
+    <button id="panelToggle" type="button">Resumen</button>
   </div>
+  <div id="panel-body">
+    <h1>$safeName</h1>
+    <div class="meta">$date · ${escape(operator)}</div>
 
-  <div class="filters">
-    <div class="flabel">Calidad de la ruta</div>
-    <div class="legend-row"><span class="dot" style="background:${SignalPalette.EXCELLENT}"></span>Excelente (≥ −80)</div>
-    <div class="legend-row"><span class="dot" style="background:${SignalPalette.GOOD}"></span>Buena (−81 a −95)</div>
-    <div class="legend-row"><span class="dot" style="background:${SignalPalette.FAIR}"></span>Regular (−96 a −110)</div>
-    <div class="legend-row"><span class="dot" style="background:${SignalPalette.CRITICAL}"></span>Crítica (&lt; −110)</div>
-    <div class="legend-row"><span class="dot" style="background:${SignalPalette.UNKNOWN}"></span>Sin datos</div>
-
-    <div class="flabel">Capas</div>
-    <label class="chk"><input type="checkbox" id="points">Mostrar puntos</label>
-    <label class="chk"><input type="checkbox" id="weak">Solo zonas débiles</label>
-  </div>
-
-  <div class="actions">
-    <button type="button" id="satBtn">Satélite</button>
-    <button type="button" id="fitBtn">Centrar ruta</button>
-  </div>
-
-  <details>
-    <summary>Peores puntos</summary>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th>Hora</th><th>RSRP</th><th>Banda</th><th>Red</th><th>Calidad</th></tr></thead>
-        <tbody id="worst"></tbody>
-      </table>
+    <div class="stats">
+      <div class="stat"><div class="k">Muestras</div><div class="v">${stats.sampleCount}</div></div>
+      <div class="stat"><div class="k">Distancia</div><div class="v">$distance</div></div>
+      <div class="stat"><div class="k">Duración</div><div class="v">$duration</div></div>
     </div>
-  </details>
 
-  <div class="note">El mapa necesita internet para las teselas; las muestras y el informe van dentro de este archivo. Datos: © OpenStreetMap contributors · estilo OpenFreeMap Liberty (OpenMapTiles) · satélite © Esri, Maxar.</div>
+    <div class="filters">
+      <div class="flabel">Calidad de la ruta</div>
+      <div class="legend-row"><span class="dot" style="background:${SignalPalette.EXCELLENT}"></span>Excelente (≥ −80)</div>
+      <div class="legend-row"><span class="dot" style="background:${SignalPalette.GOOD}"></span>Buena (−81 a −95)</div>
+      <div class="legend-row"><span class="dot" style="background:${SignalPalette.FAIR}"></span>Regular (−96 a −110)</div>
+      <div class="legend-row"><span class="dot" style="background:${SignalPalette.CRITICAL}"></span>Crítica (&lt; −110)</div>
+      <div class="legend-row"><span class="dot" style="background:${SignalPalette.UNKNOWN}"></span>Sin datos</div>
+
+      <div id="layer-controls">
+        <div class="flabel">Capas</div>
+        <label class="chk"><input type="checkbox" id="points">Mostrar puntos</label>
+        <label class="chk"><input type="checkbox" id="weak">Solo zonas débiles</label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="modeBtn">Mapa interactivo</button>
+      <button type="button" id="satBtn">Satélite</button>
+      <button type="button" id="fitBtn">Centrar ruta</button>
+    </div>
+
+    <div class="note">La imagen del mapa va incluida en el archivo. Pulsa «Mapa interactivo» para explorar; necesita internet para las teselas. Datos: © OpenStreetMap contributors · OpenFreeMap Liberty (OpenMapTiles) · satélite © Esri, Maxar.</div>
+  </div>
 </div>
 
 <div id="attr">© OpenStreetMap · OpenFreeMap · OpenMapTiles</div>
@@ -170,6 +175,7 @@ var SEGMENTS = $segmentsLiteral;
 var BOUNDS = $boundsLiteral;
 var STYLE_URL = '$VECTOR_STYLE';
 var SAT_TILES = '$SATELLITE_TILES';
+var HAS_STATIC = $hasStatic;
 
 var QCOLOR = {
   EXCELLENT: '${SignalPalette.EXCELLENT}',
@@ -188,6 +194,8 @@ var QLABEL = {
 
 var weakOnly = false, satOn = false;
 var map = null, samplesSource = null, routeSource = null;
+var staticMap = document.getElementById('static-map');
+var interactive = !HAS_STATIC;
 
 function esc(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -230,7 +238,7 @@ function render() {
   if (samplesSource) samplesSource.setData(collection());
 }
 function fitRoute() {
-  if (!BOUNDS) return;
+  if (!map || !BOUNDS) return;
   if (DATA.length < 2) {
     map.jumpTo({ center: [DATA[0].lon, DATA[0].lat], zoom: 15 });
     return;
@@ -240,32 +248,38 @@ function fitRoute() {
     animate: false
   });
 }
-function fillWorst() {
-  var rows = DATA.filter(function (d) { return d.rsrp !== null; })
-    .sort(function (a, b) { return a.rsrp - b.rsrp; })
-    .slice(0, 30);
-  var body = document.getElementById('worst');
-  if (!rows.length) {
-    body.innerHTML = '<tr><td colspan="5">Sin datos de radio.</td></tr>';
-    return;
+function updateModeUi() {
+  if (staticMap) {
+    var ready = map && map.isStyleLoaded();
+    staticMap.style.display = (interactive && ready) ? 'none' : 'block';
   }
-  body.innerHTML = rows.map(function (d) {
-    return '<tr><td>' + esc(d.time) + '</td><td>' + esc(d.rsrp) + ' dBm</td><td>' +
-      esc(d.band || '—') + '</td><td>' + esc(d.net) + '</td><td>' +
-      '<span class="pill" style="background:' + QCOLOR[d.q] + '">' + QLABEL[d.q] + '</span></td></tr>';
-  }).join('');
+  var modeBtn = document.getElementById('modeBtn');
+  modeBtn.style.display = HAS_STATIC ? '' : 'none';
+  modeBtn.textContent = interactive ? 'Mapa estático' : 'Mapa interactivo';
+  document.getElementById('satBtn').style.display = interactive ? '' : 'none';
+  document.getElementById('fitBtn').style.display = interactive ? '' : 'none';
+  document.getElementById('layer-controls').style.display = interactive ? '' : 'none';
+  if (interactive) {
+    if (!map) initMap();
+    else if (map.isStyleLoaded()) {
+      map.resize();
+      fitRoute();
+    }
+  }
 }
 
-map = new maplibregl.Map({
-  container: 'map',
-  style: STYLE_URL,
-  center: BOUNDS ? [(BOUNDS[0] + BOUNDS[2]) / 2, (BOUNDS[1] + BOUNDS[3]) / 2] : [1.42, 38.95],
-  zoom: 11,
-  attributionControl: false
-});
-map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+function initMap() {
+  if (map) return;
+  map = new maplibregl.Map({
+    container: 'map',
+    style: STYLE_URL,
+    center: BOUNDS ? [(BOUNDS[0] + BOUNDS[2]) / 2, (BOUNDS[1] + BOUNDS[3]) / 2] : [1.42, 38.95],
+    zoom: 11,
+    attributionControl: false
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
-map.on('load', function () {
+  map.on('load', function () {
   map.addSource('sat', { type: 'raster', tiles: [SAT_TILES], tileSize: 256 });
   var layers = map.getStyle().layers || [];
   var firstSymbol = null;
@@ -303,9 +317,6 @@ map.on('load', function () {
       'circle-stroke-width': 0
     }
   });
-  if (document.getElementById('points').checked) {
-    map.setLayoutProperty('samples-circles', 'visibility', 'visible');
-  }
   map.on('click', 'samples-circles', function (e) {
     var p = e.features[0].properties;
     var html = '<b>' + (p.rsrp == null ? '—' : esc(p.rsrp) + ' dBm') + '</b><br>' +
@@ -317,19 +328,26 @@ map.on('load', function () {
   map.on('mouseenter', 'samples-circles', function () { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'samples-circles', function () { map.getCanvas().style.cursor = ''; });
 
-  fitRoute();
-  fillWorst();
-});
+  if (interactive) {
+    if (staticMap) staticMap.style.display = 'none';
+    map.resize();
+    fitRoute();
+  }
+  });
+}
 
-document.getElementById('weak').addEventListener('change', function () { weakOnly = this.checked; render(); });
+document.getElementById('weak').addEventListener('change', function () {
+  weakOnly = this.checked;
+  render();
+});
 document.getElementById('points').addEventListener('change', function () {
-  if (map.getLayer('samples-circles')) {
+  if (map && map.getLayer('samples-circles')) {
     map.setLayoutProperty('samples-circles', 'visibility', this.checked ? 'visible' : 'none');
   }
 });
 document.getElementById('fitBtn').addEventListener('click', fitRoute);
 document.getElementById('satBtn').addEventListener('click', function () {
-  if (!map.getLayer('sat')) return;
+  if (!map || !map.getLayer('sat')) return;
   satOn = !satOn;
   map.setLayoutProperty('sat', 'visibility', satOn ? 'visible' : 'none');
   this.textContent = satOn ? 'Mapa' : 'Satélite';
@@ -337,6 +355,25 @@ document.getElementById('satBtn').addEventListener('click', function () {
     ? '© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles'
     : '© OpenStreetMap · OpenFreeMap · OpenMapTiles';
 });
+document.getElementById('modeBtn').addEventListener('click', function () {
+  interactive = !interactive;
+  updateModeUi();
+});
+
+var panel = document.querySelector('.panel');
+var panelToggle = document.getElementById('panelToggle');
+if (window.matchMedia('(max-width: 720px)').matches) {
+  panel.classList.add('collapsed');
+}
+function updatePanelToggle() {
+  panelToggle.textContent = panel.classList.contains('collapsed') ? 'Resumen' : 'Ocultar';
+}
+panelToggle.addEventListener('click', function () {
+  panel.classList.toggle('collapsed');
+  updatePanelToggle();
+});
+updatePanelToggle();
+updateModeUi();
 </script>
 </body>
 </html>
@@ -366,11 +403,6 @@ document.getElementById('satBtn').addEventListener('click', function () {
         append(']')
     }
 
-    private fun timeOf(epochMs: Long): String = DateTimeFormatter
-        .ofPattern("HH:mm:ss")
-        .withZone(ZoneId.systemDefault())
-        .format(Instant.ofEpochMilli(epochMs))
-
     private fun segmentsJson(samples: List<SampleEntity>): String = buildString {
         append('[')
         RouteSegments.build(samples).forEachIndexed { index, segment ->
@@ -384,6 +416,11 @@ document.getElementById('satBtn').addEventListener('click', function () {
         }
         append(']')
     }
+
+    private fun timeOf(epochMs: Long): String = DateTimeFormatter
+        .ofPattern("HH:mm:ss")
+        .withZone(ZoneId.systemDefault())
+        .format(Instant.ofEpochMilli(epochMs))
 
     private fun formatDuration(durationMs: Long): String {
         val totalSeconds = (durationMs / 1000).coerceAtLeast(0)
