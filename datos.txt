@@ -1,6 +1,6 @@
 # ESPECIFICACIÓN VIGENTE — POTENCIA ANTENAS
 
-Última actualización: 03/12/2026
+Última actualización: 04/12/2026
 Este documento sustituye al brief inicial. Las decisiones de producto y técnicas
 ya están cerradas; no hace falta repetir la entrevista de la Fase 1 salvo que
 aparezca una ambigüedad nueva.
@@ -10,8 +10,8 @@ aparezca una ambigüedad nueva.
 Aplicación Android nativa de uso personal para **medir, mapear y compartir la
 cobertura móvil real** (4G LTE y 5G NR SA/NSA) mientras se conduce o se camina.
 
-- No es una app exclusiva de Ibiza: debe funcionar en **toda España** (Mallorca,
-  Formentera, península y cualquier otra zona).
+- Debe funcionar en **toda España** (islas y península), no está ligada a una
+  ubicación concreta.
 - Operador preferido por defecto: **Digi**, configurable.
 - Los datos se guardan en el móvil y se exportan cuando el usuario quiera.
 - Sin backend propio, sin cuentas y sin Google Play Services.
@@ -26,7 +26,8 @@ Descarga fija:
 - Uso personal, en coche y a pie, con Dual-SIM habitual.
 - No se instala Android Studio ni se compila en el PC: GitHub Actions compila,
   firma y publica el APK.
-- Los informes se comparten con un coordinador por WhatsApp, correo o enlace.
+- Los informes se comparten con un coordinador por WhatsApp o correo
+  (PNG/PDF/HTML).
 
 ## 3. Requisitos funcionales
 
@@ -37,9 +38,9 @@ Descarga fija:
 - **Ubicación real en tiempo real**: el marcador se actualiza con cada fix del
   GPS, no solo cuando se guarda una muestra.
 - **Halo de precisión GPS** alrededor del marcador (círculo real en metros).
-- **Huella/rastro continuo coloreado por calidad** (verde → rojo); no usar una
-  nube de círculos. Los puntos son opcionales y sin borde, desactivados por
-  defecto.
+- **Huella/rastro continuo coloreado por calidad** (verde → morado → rojo); no
+  usar una nube de círculos. Los puntos son opcionales y sin borde, desactivados
+  por defecto.
 - Tramo provisional entre la última muestra guardada y la posición actual para
   que el rastro parezca continuo.
 - Seguimiento automático de la posición; si el usuario arrastra el mapa se
@@ -65,11 +66,11 @@ Descarga fija:
   - Filtros flotantes: **Solo zonas débiles**, **Puntos** (opcional) y
     **Centrar ruta**.
   - Selector de mapa base: **Calles / Mapa / Satélite**.
-  - Barra superior: nombre/fecha, volver, **Compartir mapa**, menú de exportación
-    y eliminar.
+  - Barra superior: nombre/fecha, volver, **Compartir imagen**, menú de
+    exportación y eliminar.
 - **No mostrar en la vista principal** resumen de %, distribución de calidad ni
-  tabla de peores puntos. Esos datos van en las exportaciones para el
-  coordinador.
+  tabla de peores puntos. Esos datos quedan en CSV/GeoJSON; ni el PNG ni el PDF
+  ni el HTML muestran porcentajes ni tablas.
 
 ### 3.3 Exportación y compartición
 
@@ -81,7 +82,8 @@ Descarga fija:
 - **GeoJSON**: ruta y puntos con propiedades de calidad.
 - **Mapa HTML interactivo**: un único archivo con una **imagen estática del mapa
   embebida** (visible aunque el visor no soporte WebGL) y botón para activar el
-  mapa interactivo con MapLibre, filtros, satélite y popups.
+  mapa interactivo con MapLibre, selector Calles / Mapa / Satélite, filtros y
+  popups.
 - Compartir con el menú de Android mediante `FileProvider`.
 - El icono **Compartir** genera el PNG y abre el menú de compartir en un toque;
   el menú de la sesión ofrece PNG, PDF, HTML, CSV y GeoJSON.
@@ -162,7 +164,8 @@ El color “Regular” no debe ser naranja: se confunde con las carreteras.
   firma, hay que desinstalar la app anterior; no se puede actualizar encima.
 - Keystore actual con metadatos neutros: `L=Spain, ST=Spain, C=ES`. Certificado
   SHA-256: `62aefacffd44a1b9fde0d89c0cac6f230e754ff9b26cf7b7d0441f8bf24f1368`.
-- Última versión publicada al actualizar este documento: **1.0.7 (versionCode 7)**.
+- Versión de referencia en esta revisión: **1.0.9 (versionCode 9)**. La versión
+  vigente es siempre la de la release `latest`.
 
 ## 6. Harness de agentes
 
@@ -195,8 +198,8 @@ El color “Regular” no debe ser naranja: se confunde con las carreteras.
 - **5G NSA**: algunos fabricantes no exponen `CellInfoNr` aunque el icono 5G
   aparezca; la app muestra LTE y no inventa métricas.
 - No se puede leer la potencia de transmisión del móvil.
-- El mapa en vivo, el HTML y el PDF necesitan internet para las teselas; los
-  datos se graban igualmente sin conexión.
+- El mapa en vivo, el HTML, el PNG y el PDF necesitan internet para las teselas;
+  los datos se graban igualmente sin conexión.
 - No se descargan mapas offline en masa (política de OpenFreeMap/Esri).
 - El APK se actualiza manualmente desde Releases; Play Protect avisará.
 - La detección SA/NSA es heurística (NR + LTE ⇒ NSA).
@@ -215,4 +218,5 @@ El color “Regular” no debe ser naranja: se confunde con las carreteras.
    HTML con respaldo estático y PDF minimalista.
 5. El workflow de GitHub termina en verde, publica el APK firmado en la URL fija
    y los tests/lint pasan.
-6. No queda ninguna referencia a Ibiza en la app ni en la documentación.
+6. No queda ninguna referencia a ubicaciones concretas en la app ni en la
+   documentación.
