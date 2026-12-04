@@ -58,12 +58,13 @@ Descarga fija:
 - Lista de sesiones con fecha, operador, muestras, distancia y duración.
   **Sin porcentajes de calidad ni tablas en la lista.**
 - Al abrir una sesión: **mapa a pantalla completa**, protagonista absoluto.
-  - Mapa de calles vectorial, zoom y arrastre hasta nivel de calle, barrio,
-    localidad o zona.
-  - Ruta coloreada por calidad y leyenda de colores.
+  - **Calles detalladas de Esri** por defecto (máx. zoom 19), con opción de mapa
+    vectorial OpenFreeMap Liberty y **satélite** Esri.
+  - Mapa con zoom y arrastre hasta nivel de calle, barrio, localidad o zona.
+  - Ruta coloreada por calidad, con halo blanco, y leyenda de colores.
   - Filtros flotantes: **Solo zonas débiles**, **Puntos** (opcional) y
     **Centrar ruta**.
-  - Capa de **satélite** opcional.
+  - Selector de mapa base: **Calles / Mapa / Satélite**.
   - Barra superior: nombre/fecha, volver, **Compartir mapa**, menú de exportación
     y eliminar.
 - **No mostrar en la vista principal** resumen de %, distribución de calidad ni
@@ -114,13 +115,15 @@ Descarga fija:
 
 ### 3.7 Escala de color RSRP
 
-| Calidad | RSRP |
-|---|---|
-| Excelente | ≥ −80 dBm |
-| Buena | −81 a −95 dBm |
-| Regular / pobre | −96 a −110 dBm |
-| Crítica / sin cobertura | < −110 dBm |
-| Sin datos | desconocido (gris) |
+| Calidad | RSRP | Color |
+|---|---|---|
+| Excelente | ≥ −80 dBm | verde |
+| Buena | −81 a −95 dBm | verde claro |
+| Regular / pobre | −96 a −110 dBm | **morado `#8E24AA`** |
+| Crítica / sin cobertura | < −110 dBm | rojo |
+| Sin datos | desconocido | gris |
+
+El color “Regular” no debe ser naranja: se confunde con las carreteras.
 
 ## 4. Requisitos técnicos
 
@@ -130,12 +133,14 @@ Descarga fija:
 - Ubicación con `LocationManager` del framework (sin Google Play Services).
 - Telefonía con `TelephonyManager` + `TelephonyCallback` (API 31+), por SIM.
 - Mapas:
-  - App y PDF: **MapLibre Native** con estilo vectorial **OpenFreeMap Liberty**
-    y capa opcional de satélite **Esri World Imagery**.
-  - HTML: **MapLibre GL JS** incrustado en el APK, con el mismo estilo.
+  - App, HTML y PNG/PDF: **Esri World Street Map** por defecto (calles
+    detalladas, máx. zoom 19), **OpenFreeMap Liberty** como mapa vectorial
+    opcional y **satélite Esri World Imagery**.
+  - HTML: **MapLibre GL JS** incrustado en el APK, con imagen estática de
+    respaldo y mapa interactivo opcional.
   - Sin Google Maps, sin Firebase y sin API keys de pago.
 - PDF generado en el móvil con `PdfDocument` y mapa estático con
-  `MapSnapshotter` (con respaldo satelital si OpenFreeMap falla).
+  `MapSnapshotter` (Esri Street; respaldo satelital y esquemático si falla).
 - Exportaciones en `cacheDir/exports` y compartición con `FileProvider`.
 - Test unitarios JVM para umbrales, bandas, Geo, estadísticas, segmentos de ruta,
   bounds, simulación, polígono de precisión y formateadores.

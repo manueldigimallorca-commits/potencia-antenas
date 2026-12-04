@@ -23,7 +23,7 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
 | UI | Jetpack Compose + Material 3 |
 | Arquitectura | MVVM + Clean ligera (UI → ViewModel → repositorio → Room) |
 | Persistencia | Room 2.6.1 (KSP) + DataStore Preferences |
-| Mapas | MapLibre Native 11.8.0 + OpenFreeMap Liberty (vectorial) y satélite Esri opcional |
+| Mapas | MapLibre Native + Esri Street (calles por defecto, z19), Liberty opcional y satélite Esri |
 | Ubicación | `LocationManager` del framework (sin Google Play Services) |
 | Telefonía | `TelephonyManager` + `TelephonyCallback` (API 31+) |
 | minSdk / targetSdk | 31 / 35 |
@@ -47,8 +47,8 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
    `ForegroundService` de tipo `location` no lo necesita.
 8. **Sin dependencias de Google Play Services, Firebase ni Google Maps.** El
    móvil debe funcionar aunque no tenga servicios de Google.
-9. **Sin API keys ni facturación.** Mapas con OpenFreeMap/MapLibre y satélite
-   Esri sin clave; el HTML usa MapLibre GL JS incrustado.
+9. **Sin API keys ni facturación.** Mapas con Esri Street/Esri Imagery y
+   OpenFreeMap/MapLibre; el HTML usa MapLibre GL JS incrustado.
 
 ## 4. Convenciones de código
 
@@ -96,20 +96,28 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
 
 ## 7. Reglas de mapas y datos
 
-- Estilo vectorial `https://tiles.openfreemap.org/styles/liberty` en
-  `TelemetryMap.kt` y en el PDF. La capa de satélite usa
-  `server.arcgisonline.com/.../World_Imagery` y se inserta **debajo** de la
-  primera capa de símbolos para conservar las etiquetas.
+- Mapa base por defecto: **Esri World Street Map** (ráster, máx. zoom 19) en la
+  app, el HTML y el mapa estático. Se superpone a Liberty para mantener los
+  rótulos cuando se elige el satélite. El selector permite Calles / Mapa /
+  Satélite.
+- **OpenFreeMap Liberty** (`https://tiles.openfreemap.org/styles/liberty`) queda
+  como mapa vectorial opcional. Recuerda que sus teselas llegan a zoom 14; no es
+  la opción para inspeccionar calles a zoom alto.
+- La ruta se dibuja con un **halo blanco** debajo de la línea coloreada para
+  separarla de las carreteras de cualquier mapa.
+- Atribución visible obligatoria según el mapa base: "© Esri, HERE, Garmin ·
+  © OpenStreetMap" en Calles; "© OpenStreetMap · OpenFreeMap · OpenMapTiles" en
+  Mapa; y "© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles" con
+  satélite. Los textos están en `strings.xml` (`map_attribution_*`).
 - La pantalla de una sesión es **mapa a pantalla completa**: ruta coloreada,
   leyenda, filtros de zonas débiles/puntos y centrado. No mostrar resúmenes de
   % ni tablas en la vista principal; esos datos quedan en CSV/GeoJSON.
 - La ruta se dibuja como **línea segmentada coloreada por RSRP**
-  (`data/analytics/RouteSegments.kt`), con suavizado y cortes en huecos de GPS.
-  Los puntos son opcionales (`showPoints`, desactivado por defecto), pequeños y
-  **sin borde**: evitar la nube de círculos con contorno.
-- Atribución visible obligatoria: "© OpenStreetMap · OpenFreeMap · OpenMapTiles"
-  (y añadir "© Esri, Maxar" cuando el satélite está activo). Los textos están en
-  `strings.xml` (`map_attribution_*`).
+  (`data/analytics/RouteSegments.kt`), con suavizado y cortes en huecos de GPS,
+  y un halo blanco debajo. Los puntos son opcionales (`showPoints`, desactivado
+  por defecto), pequeños y **sin borde**: evitar la nube de círculos.
+- La calidad **Regular** usa morado `#8E24AA`; no volver al naranja, que se
+  confunde con las carreteras del mapa.
 - Los assets de MapLibre GL JS viven en `app/src/main/assets/maplibre/` y se
   incrustan en el HTML. Se conserva su licencia BSD-3-Clause.
 - No descargar teselas en masa ni implementar mapas offline automáticos.

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,8 +74,16 @@ import org.maplibre.geojson.Polygon
 private const val VECTOR_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val SATELLITE_TILES =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+private const val STREET_TILES =
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
 
 private const val EMPTY_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
+
+private enum class BaseMap {
+    STREET,
+    VECTOR,
+    SATELLITE,
+}
 
 /** Posición actual del GPS, independiente de que se haya guardado una muestra. */
 data class MapPosition(
@@ -103,7 +113,9 @@ fun TelemetryMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var ready by remember { mutableStateOf(false) }
     var lastCameraAt by remember { mutableLongStateOf(0L) }
-    var satellite by rememberSaveable { mutableStateOf(false) }
+    var baseMapName by rememberSaveable { mutableStateOf(BaseMap.STREET.name) }
+    var baseMenuOpen by remember { mutableStateOf(false) }
+    val baseMap = BaseMap.valueOf(baseMapName)
     val gestureCallback by rememberUpdatedState(onUserGesture)
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -148,10 +160,10 @@ fun TelemetryMap(
             shape = RoundedCornerShape(6.dp),
         ) {
             Text(
-                text = if (satellite) {
-                    stringResource(R.string.map_attribution_satellite)
-                } else {
-                    stringResource(R.string.map_attribution_vector)
+                text = when (baseMap) {
+                    BaseMap.STREET -> stringResource(R.string.map_attribution_street)
+                    BaseMap.VECTOR -> stringResource(R.string.map_attribution_vector)
+                    BaseMap.SATELLITE -> stringResource(R.string.map_attribution_satellite)
                 },
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall,
@@ -159,20 +171,53 @@ fun TelemetryMap(
             )
         }
 
-        Surface(
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(8.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            shape = RoundedCornerShape(999.dp),
-            shadowElevation = 2.dp,
         ) {
-            TextButton(onClick = { satellite = !satellite }) {
-                Text(
-                    text = stringResource(
-                        if (satellite) R.string.map_basemap_street else R.string.map_basemap_satellite,
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                shape = RoundedCornerShape(999.dp),
+                shadowElevation = 2.dp,
+            ) {
+                TextButton(onClick = { baseMenuOpen = true }) {
+                    Text(
+                        text = stringResource(
+                            when (baseMap) {
+                                BaseMap.STREET -> R.string.map_basemap_calles
+                                BaseMap.VECTOR -> R.string.map_basemap_vector
+                                BaseMap.SATELLITE -> R.string.map_basemap_satellite
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = baseMenuOpen,
+                onDismissRequest = { baseMenuOpen = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.map_basemap_calles)) },
+                    onClick = {
+                        baseMapName = BaseMap.STREET.name
+                        baseMenuOpen = false
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.map_basemap_vector)) },
+                    onClick = {
+                        baseMapName = BaseMap.VECTOR.name
+                        baseMenuOpen = false
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.map_basemap_satellite)) },
+                    onClick = {
+                        baseMapName = BaseMap.SATELLITE.name
+                        baseMenuOpen = false
+                    },
                 )
             }
         }
@@ -230,10 +275,18 @@ fun TelemetryMap(
         }
     }
 
-    LaunchedEffect(ready, satellite) {
+    LaunchedEffect(ready, baseMapName) {
         if (!ready) return@LaunchedEffect
-        style?.getLayer("satellite-layer")?.setProperties(
-            PropertyFactory.visibility(if (satellite) Property.VISIBLE else Property.NONE),
+        val loadedStyle = style ?: return@LaunchedEffect
+        loadedStyle.getLayer("streets-layer")?.setProperties(
+            PropertyFactory.visibility(
+                if (baseMap == BaseMap.STREET) Property.VISIBLE else Property.NONE,
+            ),
+        )
+        loadedStyle.getLayer("satellite-layer")?.setProperties(
+            PropertyFactory.visibility(
+                if (baseMap == BaseMap.SATELLITE) Property.VISIBLE else Property.NONE,
+            ),
         )
     }
 
@@ -306,6 +359,7 @@ private fun addLayers(style: Style) {
     style.addSource(GeoJsonSource("live-segment", FeatureCollection.fromJson(EMPTY_COLLECTION)))
 
     addSatelliteLayer(style)
+    addStreetLayer(style)
 
     style.addLayer(
         FillLayer("accuracy-fill", "accuracy").withProperties(
@@ -321,10 +375,19 @@ private fun addLayers(style: Style) {
         ),
     )
     style.addLayer(
+        LineLayer("route-casing-layer", "route-segments").withProperties(
+            PropertyFactory.lineColor("#FFFFFF"),
+            PropertyFactory.lineWidth(9f),
+            PropertyFactory.lineOpacity(0.88f),
+            PropertyFactory.lineCap("round"),
+            PropertyFactory.lineJoin("round"),
+        ),
+    )
+    style.addLayer(
         LineLayer("route-segments-layer", "route-segments").withProperties(
             PropertyFactory.lineColor(Expression.get("color")),
             PropertyFactory.lineWidth(5f),
-            PropertyFactory.lineOpacity(0.92f),
+            PropertyFactory.lineOpacity(0.95f),
             PropertyFactory.lineCap("round"),
             PropertyFactory.lineJoin("round"),
         ),
@@ -354,6 +417,24 @@ private fun addLayers(style: Style) {
             PropertyFactory.circleStrokeColor("#FFFFFF"),
         ),
     )
+}
+
+private fun addStreetLayer(style: Style) {
+    val source = RasterSource(
+        "streets",
+        TileSet("street-tiles", STREET_TILES),
+        256,
+    )
+    if (style.getSource("streets") == null) {
+        style.addSource(source)
+    }
+    if (style.getLayer("streets-layer") != null) return
+
+    val layer = RasterLayer("streets-layer", "streets").withProperties(
+        PropertyFactory.rasterOpacity(1f),
+        PropertyFactory.visibility(Property.VISIBLE),
+    )
+    style.addLayer(layer)
 }
 
 private fun addSatelliteLayer(style: Style) {

@@ -17,7 +17,8 @@ genera el APK firmado y lo deja en una URL fija de Releases.
   EARFCN/NR-ARFCN, banda (B3, B20, B28, n78…), operador y SIM.
 - **Mapa en vivo** con tu ubicación real (marcador + halo de precisión) y una
   **huella continua coloreada por calidad**, filtro "solo zonas débiles", puntos
-  opcionales y **capa de satélite**.
+  opcionales y selector **Calles / Mapa / Satélite**. Las calles detalladas de
+  Esri vienen activadas por defecto para ver bien las vías al ampliar.
 - **Dual-SIM**: prioriza la SIM cuyo operador contenga "Digi" (configurable).
 - **Historial de rutas** con distancia y duración; al abrir una sesión ves el
   mapa a pantalla completa. La imagen PNG y el PDF son minimalistas; los datos
@@ -110,8 +111,11 @@ UI (Compose) → ViewModel → SessionRepository → Room
 ```
 
 - Sin Google Play Services: la ubicación usa `LocationManager` del sistema.
-- Mapas: MapLibre Native con estilo vectorial **OpenFreeMap Liberty** y capa de
-  satélite **Esri World Imagery** opcional. Ninguno necesita API key.
+- Mapas: **Esri World Street Map** por defecto (calles detalladas hasta zoom
+  19), **OpenFreeMap Liberty** como mapa vectorial opcional y satélite **Esri
+  World Imagery**. Ninguno necesita API key.
+- El PNG y el PDF usan el mapa de calles Esri; el HTML muestra una imagen
+  estática de ese mapa y permite activar el interactivo.
 - Los informes HTML usan **MapLibre GL JS** (BSD-3-Clause) incrustado en el APK:
   el archivo compartido funciona sin CDN, solo pide teselas al abrirlo.
 - El PDF se compone en el móvil con el mapa estático generado por MapLibre.
@@ -142,8 +146,8 @@ Documentación para agentes:
 - **5G NSA**: algunos fabricantes no exponen `CellInfoNr` aunque el icono 5G
   aparezca. La app mostrará LTE en esos casos; no inventa métricas.
 - No se puede leer la potencia de transmisión del móvil (Android no lo permite).
-- El mapa necesita internet para las teselas (OpenFreeMap o satélite Esri). Los
-  datos se graban igualmente sin conexión; el mapa aparecerá en blanco.
+- El mapa necesita internet para las teselas (Esri Street, OpenFreeMap o
+  satélite Esri). Los datos se graban igualmente sin conexión.
 - No se descargan mapas offline en masa; MapLibre cachea solo lo visitado.
 - El APK se actualiza manualmente desde Releases; Play Protect avisará.
 - La detección SA/NSA es heurística (NR + LTE ⇒ NSA).

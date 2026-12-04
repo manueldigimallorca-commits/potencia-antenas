@@ -6,7 +6,7 @@ import com.manuelcoso.potenciaantenas.domain.model.SignalQuality
 object SignalPalette {
     const val EXCELLENT = "#2E7D32"
     const val GOOD = "#7CB342"
-    const val FAIR = "#F9A825"
+    const val FAIR = "#8E24AA"
     const val CRITICAL = "#D32F2F"
     const val UNKNOWN = "#9E9E9E"
 

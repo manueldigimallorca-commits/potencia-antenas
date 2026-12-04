@@ -54,32 +54,35 @@ La opción principal para compartir con el coordinador. Es una imagen
 No lleva porcentajes ni tablas. WhatsApp la muestra directamente, sin depender
 de WebGL ni de abrir un visor de documentos.
 
-El mapa se genera con `MapSnapshotter` (Liberty) y, si no hay red, se dibuja un
-**mapa esquemático** con la forma de la ruta para que la imagen nunca quede en
-blanco. Atribución incluida.
+El mapa se genera con `MapSnapshotter` usando **Esri World Street Map** y, si no
+hay red, se dibuja un **mapa esquemático** con la forma de la ruta para que la
+imagen nunca quede en blanco. Atribución incluida.
 
 ## Mapa HTML interactivo
 
 Un solo archivo `.html` con todo incrustado: CSS, MapLibre GL JS, las muestras en
 JSON y una **imagen estática del mapa en base64**.
 
-- Al abrirlo, se ve primero la **imagen estática** con la ruta; funciona aunque
-  el visor no soporte WebGL (por ejemplo, el navegador interno de WhatsApp).
+- Al abrirlo, se ve primero la **imagen estática** (Esri Street) con la ruta;
+  funciona aunque el visor no soporte WebGL (por ejemplo, el navegador interno
+  de WhatsApp).
 - Botón **“Mapa interactivo”**: oculta la imagen y activa zoom, arrastre,
-  popups, filtros y satélite. Requiere internet para las teselas.
+  popups, filtros y selector **Calles / Mapa / Satélite**. Requiere internet para
+  las teselas.
 - Panel **colapsable** (en móvil empieza cerrado) para no tapar el mapa.
 - Resumen mínimo: muestras, distancia y duración; sin porcentajes.
 - Filtros “Solo zonas débiles” y “Mostrar puntos” (desactivado por defecto).
 
 Se puede abrir en Chrome/PC para explorar o enviar por correo. Atribución:
-© OpenStreetMap · OpenFreeMap · OpenMapTiles (y © Esri, Maxar con satélite).
+© Esri, HERE, Garmin · © OpenStreetMap (calles), © OpenStreetMap · OpenFreeMap ·
+OpenMapTiles (mapa vectorial) y © Esri, Maxar (satélite).
 
 ## Informe PDF
 
 PDF A4 de **una página**, pensado para WhatsApp o correo:
 
 - cabecera con sesión, fecha y operador;
-- mapa estático de la ruta con la **línea coloreada**;
+- mapa estático de la ruta con la **línea coloreada** (Esri Street);
 - leyenda de colores;
 - resumen mínimo: muestras, distancia y duración.
 

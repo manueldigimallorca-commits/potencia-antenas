@@ -51,7 +51,7 @@ class StaticMapRenderer(private val context: Context) {
         val snapshot = snapshot(
             samples = samples,
             bounds = bounds,
-            builder = Style.Builder().fromUri(VECTOR_STYLE),
+            builder = Style.Builder().fromJson(STREET_STYLE),
             width = width,
             height = height,
             timeoutMs = SNAPSHOT_TIMEOUT_MS,
@@ -280,12 +280,32 @@ class StaticMapRenderer(private val context: Context) {
     }
 
     companion object {
-        private const val VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty"
         private const val DEFAULT_WIDTH = 1600
         private const val DEFAULT_HEIGHT = 1000
         private const val SNAPSHOT_TIMEOUT_MS = 18_000L
         private const val FALLBACK_TIMEOUT_MS = 10_000L
 
+        /** Calles detalladas de Esri: máximo zoom 19. */
+        private val STREET_STYLE = """
+            {
+              "version": 8,
+              "sources": {
+                "streets": {
+                  "type": "raster",
+                  "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"],
+                  "tileSize": 256,
+                  "maxzoom": 19,
+                  "attribution": "Esri, HERE, Garmin"
+                }
+              },
+              "layers": [
+                { "id": "bg", "type": "background", "paint": { "background-color": "#f7f7f4" } },
+                { "id": "streets", "type": "raster", "source": "streets" }
+              ]
+            }
+        """.trimIndent()
+
+        /** Respaldo satelital si Esri Street no responde. */
         private val FALLBACK_STYLE = """
             {
               "version": 8,
@@ -294,7 +314,8 @@ class StaticMapRenderer(private val context: Context) {
                   "type": "raster",
                   "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
                   "tileSize": 256,
-                  "maxzoom": 19
+                  "maxzoom": 19,
+                  "attribution": "Esri, Maxar"
                 }
               },
               "layers": [

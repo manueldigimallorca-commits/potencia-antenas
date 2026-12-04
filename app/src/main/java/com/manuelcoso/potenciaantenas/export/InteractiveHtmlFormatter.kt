@@ -22,6 +22,8 @@ object InteractiveHtmlFormatter {
     private const val VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty"
     private const val SATELLITE_TILES =
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    private const val STREET_TILES =
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
 
     fun build(
         session: SessionEntity,
@@ -103,6 +105,10 @@ button {
   flex: 1 1 90px; border: 1px solid #c9d6cd; background: #fff; color: #14211a;
   border-radius: 999px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
+select {
+  flex: 1 1 90px; border: 1px solid #c9d6cd; background: #fff; color: #14211a;
+  border-radius: 999px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+}
 button:hover { background: #eef4ef; }
 .note { font-size: 10px; color: #5b6b61; margin-top: 8px; line-height: 1.4; }
 #attr {
@@ -156,15 +162,19 @@ $staticImageTag
 
     <div class="actions">
       <button type="button" id="modeBtn">Mapa interactivo</button>
-      <button type="button" id="satBtn">Satélite</button>
+      <select id="baseSelect" aria-label="Mapa base">
+        <option value="street">Calles</option>
+        <option value="vector">Mapa</option>
+        <option value="satellite">Satélite</option>
+      </select>
       <button type="button" id="fitBtn">Centrar ruta</button>
     </div>
 
-    <div class="note">La imagen del mapa va incluida en el archivo. Pulsa «Mapa interactivo» para explorar; necesita internet para las teselas. Datos: © OpenStreetMap contributors · OpenFreeMap Liberty (OpenMapTiles) · satélite © Esri, Maxar.</div>
+    <div class="note">La imagen del mapa va incluida en el archivo. Pulsa «Mapa interactivo» para explorar; necesita internet para las teselas. Calles: © Esri, HERE, Garmin · © OpenStreetMap contributors.</div>
   </div>
 </div>
 
-<div id="attr">© OpenStreetMap · OpenFreeMap · OpenMapTiles</div>
+<div id="attr">© Esri, HERE, Garmin · © OpenStreetMap</div>
 
 <script>
 $jsSafe
@@ -175,6 +185,7 @@ var SEGMENTS = $segmentsLiteral;
 var BOUNDS = $boundsLiteral;
 var STYLE_URL = '$VECTOR_STYLE';
 var SAT_TILES = '$SATELLITE_TILES';
+var STREET_TILES = '$STREET_TILES';
 var HAS_STATIC = $hasStatic;
 
 var QCOLOR = {
@@ -192,7 +203,7 @@ var QLABEL = {
   UNKNOWN: 'Sin datos'
 };
 
-var weakOnly = false, satOn = false;
+var weakOnly = false;
 var map = null, samplesSource = null, routeSource = null;
 var staticMap = document.getElementById('static-map');
 var interactive = !HAS_STATIC;
@@ -256,8 +267,8 @@ function updateModeUi() {
   var modeBtn = document.getElementById('modeBtn');
   modeBtn.style.display = HAS_STATIC ? '' : 'none';
   modeBtn.textContent = interactive ? 'Mapa estático' : 'Mapa interactivo';
-  document.getElementById('satBtn').style.display = interactive ? '' : 'none';
   document.getElementById('fitBtn').style.display = interactive ? '' : 'none';
+  document.getElementById('baseSelect').style.display = interactive ? '' : 'none';
   document.getElementById('layer-controls').style.display = interactive ? '' : 'none';
   if (interactive) {
     if (!map) initMap();
@@ -280,6 +291,12 @@ function initMap() {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
   map.on('load', function () {
+  map.addSource('calles', { type: 'raster', tiles: [STREET_TILES], tileSize: 256 });
+  map.addLayer({
+    id: 'calles', type: 'raster', source: 'calles',
+    paint: { 'raster-opacity': 1 }
+  });
+
   map.addSource('sat', { type: 'raster', tiles: [SAT_TILES], tileSize: 256 });
   var layers = map.getStyle().layers || [];
   var firstSymbol = null;
@@ -296,12 +313,21 @@ function initMap() {
   map.addSource('route', { type: 'geojson', data: routeCollection() });
   routeSource = map.getSource('route');
   map.addLayer({
+    id: 'route-casing', type: 'line', source: 'route',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': '#ffffff',
+      'line-width': 9,
+      'line-opacity': 0.88
+    }
+  });
+  map.addLayer({
     id: 'route-line', type: 'line', source: 'route',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
       'line-color': ['get', 'color'],
       'line-width': 5,
-      'line-opacity': 0.92
+      'line-opacity': 0.95
     }
   });
 
@@ -333,6 +359,7 @@ function initMap() {
     map.resize();
     fitRoute();
   }
+  updateBase();
   });
 }
 
@@ -346,15 +373,23 @@ document.getElementById('points').addEventListener('change', function () {
   }
 });
 document.getElementById('fitBtn').addEventListener('click', fitRoute);
-document.getElementById('satBtn').addEventListener('click', function () {
-  if (!map || !map.getLayer('sat')) return;
-  satOn = !satOn;
-  map.setLayoutProperty('sat', 'visibility', satOn ? 'visible' : 'none');
-  this.textContent = satOn ? 'Mapa' : 'Satélite';
-  document.getElementById('attr').textContent = satOn
-    ? '© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles'
-    : '© OpenStreetMap · OpenFreeMap · OpenMapTiles';
-});
+function updateBase() {
+  var value = document.getElementById('baseSelect').value;
+  if (map) {
+    if (map.getLayer('calles')) {
+      map.setLayoutProperty('calles', 'visibility', value === 'street' ? 'visible' : 'none');
+    }
+    if (map.getLayer('sat')) {
+      map.setLayoutProperty('sat', 'visibility', value === 'satellite' ? 'visible' : 'none');
+    }
+  }
+  document.getElementById('attr').textContent = value === 'street'
+    ? '© Esri, HERE, Garmin · © OpenStreetMap'
+    : value === 'satellite'
+      ? '© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles'
+      : '© OpenStreetMap · OpenFreeMap · OpenMapTiles';
+}
+document.getElementById('baseSelect').addEventListener('change', updateBase);
 document.getElementById('modeBtn').addEventListener('click', function () {
   interactive = !interactive;
   updateModeUi();

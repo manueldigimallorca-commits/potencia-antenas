@@ -159,7 +159,7 @@ class PdfReportBuilder {
     }
 
     private fun attribution(map: StaticMapRenderer.MapImage): String {
-        val base = "© OpenStreetMap · OpenFreeMap · OpenMapTiles · © Esri, Maxar"
+        val base = "© Esri, HERE, Garmin · © OpenStreetMap"
         val extras = map.attributions
             .map { it.replace(Regex("<[^>]+>"), "").trim() }
             .filter { it.isNotBlank() }

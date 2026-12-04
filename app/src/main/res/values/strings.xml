@@ -43,7 +43,10 @@
     <string name="live_attribution">© OpenStreetMap contributors</string>
     <string name="map_attribution_vector">© OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
     <string name="map_attribution_satellite">© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
+    <string name="map_attribution_street">© Esri, HERE, Garmin · © OpenStreetMap</string>
     <string name="map_basemap_street">Mapa</string>
+    <string name="map_basemap_calles">Calles</string>
+    <string name="map_basemap_vector">Mapa</string>
     <string name="map_basemap_satellite">Satélite</string>
     <string name="map_legend_title">Calidad</string>
     <string name="live_rsrp">RSRP</string>

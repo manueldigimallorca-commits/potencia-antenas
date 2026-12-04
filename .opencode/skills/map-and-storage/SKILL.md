@@ -1,6 +1,6 @@
 ---
 name: Mapa y almacenamiento
-description: Room, DataStore, MapLibre con OpenFreeMap Liberty y satélite opcional, capas de puntos/ruta, downsample y exportación CSV/GeoJSON/HTML/PDF
+description: Room, DataStore, MapLibre con Esri Street por defecto, Liberty/satélite opcionales, capas de ruta, downsample y exportación CSV/GeoJSON/HTML/PDF/PNG
 ---
 
 # Mapa y almacenamiento
@@ -29,13 +29,16 @@ peores puntos. Es Kotlin puro y tiene tests.
 ## Mapa
 
 - `ui/map/TelemetryMap.kt` con `AndroidView(MapView)`.
-- Estilo **vectorial** `https://tiles.openfreemap.org/styles/liberty`
-  (OpenFreeMap, gratuito y sin API key). No volver a las teselas ráster de OSM:
-  el aspecto es mucho peor.
-- Capa de satélite opcional con Esri World Imagery:
-  `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`.
-  Se añade con `RasterLayer` **debajo** de la primera `SymbolLayer` del estilo
-  para que las etiquetas y escudos sigan visibles; empieza en `NONE`.
+- **Esri World Street Map** por defecto (ráster, máx. zoom 19) superpuesto a
+  Liberty; selector Calles / Mapa / Satélite.
+- **OpenFreeMap Liberty** como opción vectorial (`https://tiles.openfreemap.org/styles/liberty`).
+  Sus teselas llegan a zoom 14, así que no es la opción para inspeccionar calles
+  al ampliar.
+- La capa de satélite es Esri World Imagery y se inserta debajo de la primera
+  `SymbolLayer` de Liberty para conservar las etiquetas; cuando el mapa base es
+  Calles, la capa raster de Esri Street queda encima.
+- La ruta lleva un halo blanco debajo y la calidad Regular es morada (`#8E24AA`)
+  para no confundirse con las carreteras.
 - Capas propias: `route-segments-layer` (línea coloreada por calidad),
   `samples-layer` (puntos opcionales, sin borde, ocultos por defecto),
   `current-layer` (posición actual), `accuracy-fill/outline` (halo de precisión)
