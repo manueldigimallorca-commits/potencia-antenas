@@ -51,9 +51,11 @@ class LiveViewModel(
 
 /** Reduce los puntos para que el mapa siga fluido en rutas largas. */
 fun downsample(samples: List<SampleEntity>, maxPoints: Int = 2_000): List<SampleEntity> {
+    if (maxPoints <= 0) return emptyList()
     if (samples.size <= maxPoints) return samples
-    val step = kotlin.math.ceil(samples.size.toDouble() / maxPoints).toInt().coerceAtLeast(1)
-    val result = ArrayList<SampleEntity>(maxPoints + 1)
+    if (maxPoints == 1) return listOf(samples.last())
+    val step = kotlin.math.ceil((samples.size - 1).toDouble() / (maxPoints - 1)).toInt()
+    val result = ArrayList<SampleEntity>(maxPoints)
     var index = 0
     while (index < samples.size) {
         result.add(samples[index])

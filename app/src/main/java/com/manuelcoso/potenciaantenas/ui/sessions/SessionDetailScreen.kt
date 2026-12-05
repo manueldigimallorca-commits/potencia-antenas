@@ -5,28 +5,28 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -48,6 +48,7 @@ import com.manuelcoso.potenciaantenas.R
 import com.manuelcoso.potenciaantenas.export.ExportFormat
 import com.manuelcoso.potenciaantenas.ui.LocalAppContainer
 import com.manuelcoso.potenciaantenas.ui.components.ConfirmDialog
+import com.manuelcoso.potenciaantenas.ui.components.RouteFilters
 import com.manuelcoso.potenciaantenas.ui.live.downsample
 import com.manuelcoso.potenciaantenas.ui.map.TelemetryMap
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +79,11 @@ fun SessionDetailScreen(
     var recenterKey by remember { mutableIntStateOf(0) }
 
     val session = state.session
-    val mapPoints = remember(state.samples) { downsample(state.samples, 4_000) }
+    val mapPoints = remember(state.samples) { downsample(state.samples, 3_000) }
+    val simulated = remember(state.samples) { state.samples.any { it.simulated } }
+    val operators = remember(state.samples) {
+        state.samples.mapNotNull { it.operator?.trim()?.takeIf(String::isNotEmpty) }.distinct()
+    }
 
     fun export(format: ExportFormat) {
         val currentSession = session ?: return
@@ -103,7 +108,7 @@ fun SessionDetailScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
         TopAppBar(
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -122,7 +127,8 @@ fun SessionDetailScreen(
                     )
                     if (session != null) {
                         Text(
-                            text = "${formatDate(session.startedAt)} · ${session.operatorName ?: "—"}",
+                            text = if (simulated) stringResource(R.string.session_simulated)
+                            else "${formatDate(session.startedAt)} · ${operators.joinToString(" / ").ifEmpty { session.operatorName ?: "—" }}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -140,7 +146,7 @@ fun SessionDetailScreen(
                         strokeWidth = 2.dp,
                     )
                 }
-                IconButton(
+                FilledTonalIconButton(
                     onClick = { export(ExportFormat.PNG) },
                     enabled = session != null && !busy,
                 ) {
@@ -192,16 +198,18 @@ fun SessionDetailScreen(
                                 export(ExportFormat.GEOJSON)
                             },
                         )
+                        if (session?.isOpen == false) {
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.sessions_delete)) },
+                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    confirmDelete = true
+                                },
+                            )
+                        }
                     }
-                }
-                IconButton(
-                    onClick = { confirmDelete = true },
-                    enabled = session?.isOpen == false,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.sessions_delete),
-                    )
                 }
             },
         )
@@ -226,6 +234,7 @@ fun SessionDetailScreen(
                 else -> {
                     TelemetryMap(
                         points = mapPoints,
+                        routeSamples = state.samples,
                         current = null,
                         follow = false,
                         weakOnly = weakOnly,
@@ -236,28 +245,20 @@ fun SessionDetailScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
 
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 12.dp, end = 96.dp, bottom = 48.dp)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    RouteFilters(
+                        weakOnly = weakOnly,
+                        showPoints = showPoints,
+                        onWeakOnlyChange = { weakOnly = it },
+                        onShowPointsChange = { showPoints = it },
+                        modifier = Modifier.align(Alignment.BottomStart)
+                            .padding(start = 12.dp, end = 82.dp, bottom = 54.dp),
+                    )
+                    SmallFloatingActionButton(
+                        onClick = { recenterKey++ },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 58.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        FilterChip(
-                            selected = weakOnly,
-                            onClick = { weakOnly = !weakOnly },
-                            label = { Text(stringResource(R.string.live_weak_only)) },
-                        )
-                        FilterChip(
-                            selected = showPoints,
-                            onClick = { showPoints = !showPoints },
-                            label = { Text(stringResource(R.string.live_points)) },
-                        )
-                        FilterChip(
-                            selected = false,
-                            onClick = { recenterKey++ },
-                            label = { Text(stringResource(R.string.detail_center_route)) },
-                        )
+                        Icon(Icons.Default.LocationOn, stringResource(R.string.detail_center_route))
                     }
                 }
             }

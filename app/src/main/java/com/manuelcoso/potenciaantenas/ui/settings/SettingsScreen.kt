@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.manuelcoso.potenciaantenas.BuildConfig
 import com.manuelcoso.potenciaantenas.R
 import com.manuelcoso.potenciaantenas.domain.model.AppSettings
+import com.manuelcoso.potenciaantenas.service.TrackingController
 import com.manuelcoso.potenciaantenas.ui.LocalAppContainer
 import com.manuelcoso.potenciaantenas.ui.components.ConfirmDialog
 import com.manuelcoso.potenciaantenas.ui.components.SectionCard
@@ -57,6 +58,8 @@ fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     val settings by container.settingsRepository.settings
         .collectAsStateWithLifecycle(initialValue = AppSettings())
+    val tracking by TrackingController.status.collectAsStateWithLifecycle()
+    val canDelete = !tracking.starting && !tracking.running && !tracking.saving
 
     var operatorText by remember(settings.preferredOperator) { mutableStateOf(settings.preferredOperator) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
@@ -137,6 +140,16 @@ fun SettingsScreen() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
                     )
+                    if (settings.preferredOperator.isNotBlank()) {
+                        SwitchRow(
+                            title = stringResource(R.string.settings_allow_other_operators),
+                            description = stringResource(R.string.settings_allow_other_operators_desc),
+                            checked = settings.allowOtherOperators,
+                            onCheckedChange = { value ->
+                                scope.launch { container.settingsRepository.setAllowOtherOperators(value) }
+                            },
+                        )
+                    }
                 }
             }
 
@@ -179,6 +192,7 @@ fun SettingsScreen() {
                 SectionCard(title = stringResource(R.string.settings_data)) {
                     TextButton(
                         onClick = { confirmDeleteAll = true },
+                        enabled = canDelete,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
@@ -207,7 +221,7 @@ fun SettingsScreen() {
         }
     }
 
-    if (confirmDeleteAll) {
+    if (confirmDeleteAll && canDelete) {
         ConfirmDialog(
             title = stringResource(R.string.settings_delete_all_title),
             text = stringResource(R.string.settings_delete_all_body),

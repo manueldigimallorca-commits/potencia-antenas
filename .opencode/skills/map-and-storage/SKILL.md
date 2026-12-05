@@ -13,8 +13,8 @@ description: Room, DataStore, MapLibre con Esri Street por defecto, Liberty/sat�
 - `ForeignKey` con `CASCADE`: borrar una sesión borra sus muestras.
 - Índices en `sessionId` y `timestampMs`.
 
-Room v1 con `fallbackToDestructiveMigration` **solo para desarrollo**. Antes de
-publicar una versión con datos que importen, escribir migraciones reales.
+Room v1 conserva las sesiones existentes. Todo cambio de esquema requiere una
+migración explícita desde las versiones publicadas.
 
 ## Repositorio
 
@@ -29,14 +29,13 @@ peores puntos. Es Kotlin puro y tiene tests.
 ## Mapa
 
 - `ui/map/TelemetryMap.kt` con `AndroidView(MapView)`.
-- **Esri World Street Map** por defecto (ráster, máx. zoom 19) superpuesto a
-  Liberty; selector Calles / Mapa / Satélite.
+- **Esri World Street Map** por defecto (ráster, máx. zoom 19) sobre un estilo
+  local que permite dibujar la ruta sin teselas. Selector Calles / Mapa / Satélite.
 - **OpenFreeMap Liberty** como opción vectorial (`https://tiles.openfreemap.org/styles/liberty`).
   Sus teselas llegan a zoom 14, así que no es la opción para inspeccionar calles
   al ampliar.
 - La capa de satélite es Esri World Imagery y se inserta debajo de la primera
-  `SymbolLayer` de Liberty para conservar las etiquetas; cuando el mapa base es
-  Calles, la capa raster de Esri Street queda encima.
+  `SymbolLayer` de Liberty para conservar las etiquetas.
 - La ruta lleva un halo blanco debajo y la calidad Regular es morada (`#8E24AA`)
   para no confundirse con las carreteras.
 - Capas propias: `route-segments-layer` (línea coloreada por calidad),
@@ -66,7 +65,7 @@ entre pantallas: se recrea al volver.
 ### Rendimiento
 
 `downsample(points, max)` reduce a 2.000 puntos en vivo y 3.000 en detalle.
-No reconstruir GeoJSON con más puntos de los necesarios.
+La línea usa las muestras originales y agrupa tramos contiguos del mismo color.
 
 ## Exportación
 

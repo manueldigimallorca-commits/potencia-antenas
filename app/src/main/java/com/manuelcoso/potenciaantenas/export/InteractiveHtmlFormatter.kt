@@ -5,6 +5,7 @@ import com.manuelcoso.potenciaantenas.data.analytics.SessionStats
 import com.manuelcoso.potenciaantenas.data.local.SampleEntity
 import com.manuelcoso.potenciaantenas.data.local.SessionEntity
 import com.manuelcoso.potenciaantenas.domain.SignalPalette
+import com.manuelcoso.potenciaantenas.design.BrandPalette
 import com.manuelcoso.potenciaantenas.domain.SignalThresholds
 import java.time.Instant
 import java.time.ZoneId
@@ -32,6 +33,8 @@ object InteractiveHtmlFormatter {
         maplibreJs: String,
         maplibreCss: String,
         staticMapPngBase64: String? = null,
+        staticMapCredit: String? = null,
+        appVersion: String? = null,
     ): String {
         val bounds = MapBounds.of(samples)
         val boundsLiteral = bounds?.let {
@@ -43,12 +46,14 @@ object InteractiveHtmlFormatter {
             .withZone(ZoneId.systemDefault())
             .format(Instant.ofEpochMilli(session.startedAt))
 
-        val operator = session.operatorName
-            ?: stats.operators.firstOrNull()
-            ?: "—"
+        val operator = stats.operatorLabel(session.operatorName)
+        val reportOperator = if (samples.any { it.simulated }) "$operator · Simulación" else operator
         val safeName = escape(session.name)
-        val distance = fmt(stats.distanceMeters / 1000.0, 1) + " km"
-        val duration = formatDuration(stats.durationMs)
+        val distance = ReportStyle.distance(stats.distanceMeters)
+        val duration = ReportStyle.duration(stats.durationMs)
+        val legend = ReportStyle.legend.joinToString("\n") { (label, color) ->
+            """<div class="legend-row"><span class="dot" style="background:$color"></span>${escape(label)}</div>"""
+        }
         val data = dataJson(samples)
         val segmentsLiteral = segmentsJson(samples)
         val jsSafe = maplibreJs.replace("</script", "<\\/script")
@@ -68,49 +73,54 @@ object InteractiveHtmlFormatter {
 <title>Cobertura · $safeName</title>
 <style>
 $maplibreCss
-html, body { margin: 0; height: 100%; background: #eef2ee; }
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #14211a; }
+:root {
+  --paper: ${BrandPalette.PAPER}; --surface: ${BrandPalette.SURFACE}; --ink: ${BrandPalette.INK};
+  --muted: ${BrandPalette.MUTED}; --accent: ${BrandPalette.ACCENT}; --tint: ${BrandPalette.TINT};
+  --border: ${BrandPalette.BORDER};
+}
+html, body { margin: 0; height: 100%; background: var(--paper); }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
 #map { position: absolute; inset: 0; z-index: 1; }
 #static-map {
   position: absolute; inset: 0; z-index: 5;
   width: 100%; height: 100%; object-fit: contain;
-  background: #eef2ee;
+  background: var(--paper);
 }
 .panel {
   position: absolute; z-index: 20; top: 12px; left: 12px; width: 330px;
   max-height: calc(100vh - 24px); overflow: auto;
-  background: rgba(255,255,255,.97); border-radius: 14px;
-  box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 12px 14px;
+  background: var(--surface); border-radius: 20px; border: 1px solid var(--border);
+  box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 16px;
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.kicker { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #0B6B4F; font-weight: 700; }
+.kicker { font-size: 12px; color: var(--accent); font-weight: 700; }
 #panelToggle {
-  border: 1px solid #c9d6cd; background: #fff; border-radius: 999px;
-  padding: 3px 10px; font-size: 11px; font-weight: 600; cursor: pointer; color: #14211a;
+  border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  min-height: 36px; padding: 3px 10px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--ink);
 }
 .panel.collapsed #panel-body { display: none; }
-h1 { font-size: 18px; line-height: 1.2; margin: 8px 0 2px; word-break: break-word; }
-.meta { font-size: 12px; color: #5b6b61; margin-bottom: 10px; }
+h1 { font-size: 22px; line-height: 1.2; margin: 8px 0 2px; overflow-wrap: anywhere; }
+.meta { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-.stat { background: #f3f7f4; border-radius: 9px; padding: 7px 8px; }
-.stat .k { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: #5b6b61; }
-.stat .v { font-size: 13px; font-weight: 700; margin-top: 1px; }
-.filters { border-top: 1px solid #e3ebe5; padding-top: 8px; }
-.flabel { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #5b6b61; margin: 6px 0 4px; }
-label.chk { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 2px 0; cursor: pointer; }
-.legend-row { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 1px 0; }
+.stat { background: var(--tint); border-radius: 12px; padding: 9px; }
+.stat .k { font-size: 11px; color: var(--muted); }
+.stat .v { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.filters { border-top: 1px solid var(--border); padding-top: 8px; }
+.flabel { font-size: 13px; font-weight: 650; color: var(--accent); margin: 6px 0 4px; }
+label.chk { display: flex; align-items: center; gap: 7px; font-size: 13px; min-height: 40px; cursor: pointer; }
+.legend-row { display: flex; align-items: center; gap: 7px; font-size: 13px; padding: 2px 0; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 button {
-  flex: 1 1 90px; border: 1px solid #c9d6cd; background: #fff; color: #14211a;
+  flex: 1 1 90px; min-height: 44px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
   border-radius: 999px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 select {
-  flex: 1 1 90px; border: 1px solid #c9d6cd; background: #fff; color: #14211a;
+  flex: 1 1 90px; min-height: 44px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
   border-radius: 999px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
-button:hover { background: #eef4ef; }
-.note { font-size: 10px; color: #5b6b61; margin-top: 8px; line-height: 1.4; }
+button:hover { background: var(--tint); }
+.note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
 #attr {
   position: absolute; z-index: 20; right: 10px; bottom: 10px;
   background: rgba(255,255,255,.92); border-radius: 6px; padding: 4px 7px;
@@ -137,28 +147,7 @@ $staticImageTag
   </div>
   <div id="panel-body">
     <h1>$safeName</h1>
-    <div class="meta">$date · ${escape(operator)}</div>
-
-    <div class="stats">
-      <div class="stat"><div class="k">Muestras</div><div class="v">${stats.sampleCount}</div></div>
-      <div class="stat"><div class="k">Distancia</div><div class="v">$distance</div></div>
-      <div class="stat"><div class="k">Duración</div><div class="v">$duration</div></div>
-    </div>
-
-    <div class="filters">
-      <div class="flabel">Calidad de la ruta</div>
-      <div class="legend-row"><span class="dot" style="background:${SignalPalette.EXCELLENT}"></span>Excelente (≥ −80)</div>
-      <div class="legend-row"><span class="dot" style="background:${SignalPalette.GOOD}"></span>Buena (−81 a −95)</div>
-      <div class="legend-row"><span class="dot" style="background:${SignalPalette.FAIR}"></span>Regular (−96 a −110)</div>
-      <div class="legend-row"><span class="dot" style="background:${SignalPalette.CRITICAL}"></span>Crítica (&lt; −110)</div>
-      <div class="legend-row"><span class="dot" style="background:${SignalPalette.UNKNOWN}"></span>Sin datos</div>
-
-      <div id="layer-controls">
-        <div class="flabel">Capas</div>
-        <label class="chk"><input type="checkbox" id="points">Mostrar puntos</label>
-        <label class="chk"><input type="checkbox" id="weak">Solo zonas débiles</label>
-      </div>
-    </div>
+    <div class="meta">$date · ${escape(reportOperator)}</div>
 
     <div class="actions">
       <button type="button" id="modeBtn">Mapa interactivo</button>
@@ -170,11 +159,29 @@ $staticImageTag
       <button type="button" id="fitBtn">Centrar ruta</button>
     </div>
 
-    <div class="note">La imagen del mapa va incluida en el archivo. Pulsa «Mapa interactivo» para explorar; necesita internet para las teselas. Calles: © Esri, HERE, Garmin · © OpenStreetMap contributors.</div>
+    <div class="filters">
+      <div class="flabel">${ReportStyle.LEGEND_HEADING}</div>
+      $legend
+      <div id="layer-controls">
+        <div class="flabel">Capas</div>
+        <label class="chk"><input type="checkbox" id="points">Mostrar puntos</label>
+        <label class="chk"><input type="checkbox" id="weak">Solo zonas débiles</label>
+      </div>
+    </div>
+
+    <div class="flabel">Resumen</div>
+    <div class="stats">
+      <div class="stat"><div class="k">Muestras</div><div class="v">${stats.sampleCount}</div></div>
+      <div class="stat"><div class="k">Distancia</div><div class="v">$distance</div></div>
+      <div class="stat"><div class="k">Duración</div><div class="v">$duration</div></div>
+    </div>
+
+    <div id="map-status" role="status" hidden>Mapa interactivo no disponible.</div>
+    <div class="note">${if (hasStatic) "La imagen del mapa va incluida en el archivo. " else ""}El mapa interactivo necesita internet para las teselas.${appVersion?.let { " Potencia Antenas ${escape(it)}." }.orEmpty()}</div>
   </div>
 </div>
 
-<div id="attr">© Esri, HERE, Garmin · © OpenStreetMap</div>
+<div id="attr" data-static-credit="${escape(staticMapCredit.orEmpty())}">${escape(staticMapCredit.orEmpty())}</div>
 
 <script>
 $jsSafe
@@ -270,8 +277,11 @@ function updateModeUi() {
   document.getElementById('fitBtn').style.display = interactive ? '' : 'none';
   document.getElementById('baseSelect').style.display = interactive ? '' : 'none';
   document.getElementById('layer-controls').style.display = interactive ? '' : 'none';
+  updateBase();
   if (interactive) {
-    if (!map) initMap();
+    if (!map) {
+      try { initMap(); } catch (_) { fallbackToStatic(); }
+    }
     else if (map.isStyleLoaded()) {
       map.resize();
       fitRoute();
@@ -279,8 +289,19 @@ function updateModeUi() {
   }
 }
 
+function fallbackToStatic() {
+  if (map) map.remove();
+  map = null;
+  samplesSource = null;
+  routeSource = null;
+  interactive = false;
+  document.getElementById('map-status').hidden = false;
+  updateModeUi();
+}
+
 function initMap() {
   if (map) return;
+  document.getElementById('map-status').hidden = true;
   map = new maplibregl.Map({
     container: 'map',
     style: STYLE_URL,
@@ -289,6 +310,9 @@ function initMap() {
     attributionControl: false
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.on('error', function () {
+    if (!routeSource) fallbackToStatic();
+  });
 
   map.on('load', function () {
   map.addSource('calles', { type: 'raster', tiles: [STREET_TILES], tileSize: 256 });
@@ -347,7 +371,7 @@ function initMap() {
     var p = e.features[0].properties;
     var html = '<b>' + (p.rsrp == null ? '—' : esc(p.rsrp) + ' dBm') + '</b><br>' +
       esc(QLABEL[p.q] || p.q) + ' · ' + esc(p.band || '—') + '<br>' +
-      'Red: ' + esc(p.net) + '<br>PCI: ' + esc(p.pci || '—') + '<br>' +
+      'Red: ' + esc(p.net) + '<br>PCI: ' + esc(p.pci == null ? '—' : p.pci) + '<br>' +
       esc(p.op || '—') + '<br>' + esc(p.time);
     new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
   });
@@ -383,11 +407,17 @@ function updateBase() {
       map.setLayoutProperty('sat', 'visibility', value === 'satellite' ? 'visible' : 'none');
     }
   }
-  document.getElementById('attr').textContent = value === 'street'
-    ? '© Esri, HERE, Garmin · © OpenStreetMap'
-    : value === 'satellite'
-      ? '© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles'
-      : '© OpenStreetMap · OpenFreeMap · OpenMapTiles';
+  var attr = document.getElementById('attr');
+  if (!interactive || !routeSource) {
+    attr.textContent = attr.dataset.staticCredit;
+  } else {
+    attr.textContent = value === 'street'
+      ? '© Esri, HERE, Garmin'
+      : value === 'satellite'
+        ? '© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles'
+        : '© OpenStreetMap · OpenFreeMap · OpenMapTiles';
+  }
+  attr.hidden = !attr.textContent;
 }
 document.getElementById('baseSelect').addEventListener('change', updateBase);
 document.getElementById('modeBtn').addEventListener('click', function () {
@@ -457,22 +487,7 @@ updateModeUi();
         .withZone(ZoneId.systemDefault())
         .format(Instant.ofEpochMilli(epochMs))
 
-    private fun formatDuration(durationMs: Long): String {
-        val totalSeconds = (durationMs / 1000).coerceAtLeast(0)
-        val hours = totalSeconds / 3600
-        val minutes = (totalSeconds % 3600) / 60
-        val seconds = totalSeconds % 60
-        return if (hours > 0) {
-            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            String.format(Locale.US, "%02d:%02d", minutes, seconds)
-        }
-    }
-
     private fun num(value: Double, decimals: Int = 6): String =
-        String.format(Locale.US, "%.${decimals}f", value)
-
-    private fun fmt(value: Double, decimals: Int = 1): String =
         String.format(Locale.US, "%.${decimals}f", value)
 
     private fun escape(value: String): String = value

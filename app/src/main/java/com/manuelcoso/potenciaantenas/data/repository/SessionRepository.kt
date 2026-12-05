@@ -17,6 +17,8 @@ class SessionRepository(
 
     fun observeSamples(sessionId: Long): Flow<List<SampleEntity>> = sampleDao.observeBySession(sessionId)
 
+    fun observeSessionSampleFlags() = sampleDao.observeSessionSampleFlags()
+
     suspend fun createSession(name: String, startedAt: Long): Long =
         sessionDao.insert(SessionEntity(name = name, startedAt = startedAt))
 
@@ -61,13 +63,10 @@ class SessionRepository(
     suspend fun getSamples(id: Long): List<SampleEntity> = sampleDao.getBySession(id)
 
     suspend fun deleteSession(id: Long) {
-        sampleDao.deleteBySession(id)
         sessionDao.delete(id)
     }
 
     suspend fun deleteAll() {
-        sessionDao.deleteAll()
-        // Las muestras se borran en cascada, pero lo hacemos explícito por seguridad.
-        // (deleteAll de sesiones ya elimina las filas hijas)
+        sessionDao.deleteClosedSessions()
     }
 }

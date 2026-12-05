@@ -30,6 +30,9 @@ data class SessionStats(
     val qualityTotal: Int
         get() = excellent + good + fair + critical + unknown
 
+    fun operatorLabel(fallback: String?): String =
+        operators.joinToString(" / ").ifEmpty { fallback ?: "—" }
+
     companion object {
         fun from(
             samples: List<SampleEntity>,
@@ -65,7 +68,7 @@ data class SessionStats(
                 if (sample.networkType.startsWith("NR")) nr++ else if (sample.networkType == "LTE") lte++
             }
 
-            val operators = samples.mapNotNull { it.operator?.takeIf { op -> op.isNotBlank() } }
+            val operators = samples.mapNotNull { it.operator?.trim()?.takeIf(String::isNotEmpty) }
                 .groupingBy { it }
                 .eachCount()
                 .entries

@@ -23,6 +23,46 @@ class RouteSegmentsTest {
     )
 
     @Test
+    fun `no promedia cobertura de operadores distintos`() {
+        val samples = listOf(
+            sample(1_000, 39.0, 2.0, -75).copy(operator = "DIGI ES"),
+            sample(3_000, 39.0001, 2.0, -75).copy(operator = "DIGI ES"),
+            sample(5_000, 39.0002, 2.0, -115).copy(operator = "Otra red"),
+            sample(7_000, 39.0003, 2.0, -115).copy(operator = "Otra red"),
+        )
+        val segments = RouteSegments.build(samples)
+        assertEquals(listOf("#2E7D32", "#D32F2F"), segments.map { it.color })
+    }
+
+    @Test
+    fun `la tolerancia de autovia no cubre un hueco largo de gps`() {
+        val samples = listOf(
+            sample(1_000, 39.0, 2.0, -90),
+            sample(61_000, 39.0063, 2.0, -90),
+        )
+        assertTrue(RouteSegments.build(samples).isEmpty())
+    }
+
+    @Test
+    fun `conserva tramos de autovia con un intervalo de diez segundos`() {
+        val samples = listOf(
+            sample(1_000, 39.0, 2.0, -90),
+            sample(11_000, 39.0025, 2.0, -90),
+        )
+        assertEquals(1, RouteSegments.build(samples).size)
+    }
+
+    @Test
+    fun `las lecturas cercanas no colorean un tramo sin radio en ambos extremos`() {
+        val samples = listOf(
+            sample(1_000, 39.0, 2.0, -75),
+            sample(3_000, 39.0001, 2.0, null),
+            sample(5_000, 39.0002, 2.0, null),
+        )
+        assertEquals("#9E9E9E", RouteSegments.build(samples).last().color)
+    }
+
+    @Test
     fun `une muestras cercanas y colorea por calidad`() {
         val samples = listOf(
             sample(1_000, 38.9067, 1.4206, -70),

@@ -95,6 +95,7 @@ data class MapPosition(
 @Composable
 fun TelemetryMap(
     points: List<SampleEntity>,
+    routeSamples: List<SampleEntity> = points,
     current: MapPosition?,
     follow: Boolean,
     weakOnly: Boolean,
@@ -112,6 +113,10 @@ fun TelemetryMap(
     var style by remember { mutableStateOf<Style?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var ready by remember { mutableStateOf(false) }
+    var vectorFailed by remember { mutableStateOf(false) }
+    var styleRetry by remember { mutableLongStateOf(0L) }
+    var lastFitRequest by remember { mutableStateOf<Triple<Int, Int, Long?>?>(null) }
+    var initialCameraApplied by remember { mutableStateOf(false) }
     var lastCameraAt by remember { mutableLongStateOf(0L) }
     var baseMapName by rememberSaveable { mutableStateOf(BaseMap.STREET.name) }
     var baseMenuOpen by remember { mutableStateOf(false) }
@@ -134,11 +139,6 @@ fun TelemetryMap(
                                 gestureCallback()
                             }
                         }
-                        mapLibreMap.setStyle(Style.Builder().fromUri(VECTOR_STYLE_URL)) { loadedStyle ->
-                            addLayers(loadedStyle)
-                            style = loadedStyle
-                            ready = true
-                        }
                     }
                 }
             },
@@ -160,7 +160,7 @@ fun TelemetryMap(
             shape = RoundedCornerShape(6.dp),
         ) {
             Text(
-                text = when (baseMap) {
+                text = when (if (vectorFailed) BaseMap.STREET else baseMap) {
                     BaseMap.STREET -> stringResource(R.string.map_attribution_street)
                     BaseMap.VECTOR -> stringResource(R.string.map_attribution_vector)
                     BaseMap.SATELLITE -> stringResource(R.string.map_attribution_satellite)
@@ -171,20 +171,29 @@ fun TelemetryMap(
             )
         }
 
+        if (vectorFailed) {
+            Surface(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp),
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Text(stringResource(R.string.map_fallback), modifier = Modifier.padding(8.dp))
+            }
+        }
+
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(8.dp),
         ) {
             Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(999.dp),
                 shadowElevation = 2.dp,
             ) {
                 TextButton(onClick = { baseMenuOpen = true }) {
                     Text(
                         text = stringResource(
-                            when (baseMap) {
+                            when (if (vectorFailed) BaseMap.STREET else baseMap) {
                                 BaseMap.STREET -> R.string.map_basemap_calles
                                 BaseMap.VECTOR -> R.string.map_basemap_vector
                                 BaseMap.SATELLITE -> R.string.map_basemap_satellite
@@ -208,6 +217,7 @@ fun TelemetryMap(
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.map_basemap_vector)) },
                     onClick = {
+                        if (baseMap == BaseMap.VECTOR && vectorFailed) styleRetry++
                         baseMapName = BaseMap.VECTOR.name
                         baseMenuOpen = false
                     },
@@ -215,6 +225,7 @@ fun TelemetryMap(
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.map_basemap_satellite)) },
                     onClick = {
+                        if (baseMap == BaseMap.SATELLITE && vectorFailed) styleRetry++
                         baseMapName = BaseMap.SATELLITE.name
                         baseMenuOpen = false
                     },
@@ -223,10 +234,42 @@ fun TelemetryMap(
         }
     }
 
-    LaunchedEffect(points, current, weakOnly, ready) {
+    val mapInstance = map
+    DisposableEffect(mapInstance, baseMap, styleRetry) {
+        vectorFailed = false
+        ready = false
+        style = null
+        fun loadStyle(builder: Style.Builder) {
+            mapInstance?.setStyle(builder) { loadedStyle ->
+                addLayers(loadedStyle)
+                style = loadedStyle
+                ready = true
+            }
+        }
+        val fallback = MapView.OnDidFailLoadingMapListener {
+            if (!ready && !vectorFailed && baseMap != BaseMap.STREET) {
+                vectorFailed = true
+                loadStyle(Style.Builder().fromJson(LOCAL_STYLE))
+            }
+        }
+        mapView.addOnDidFailLoadingMapListener(fallback)
+        if (baseMap == BaseMap.STREET) {
+            loadStyle(Style.Builder().fromJson(LOCAL_STYLE))
+        } else {
+            loadStyle(Style.Builder().fromUri(VECTOR_STYLE_URL))
+        }
+        onDispose { mapView.removeOnDidFailLoadingMapListener(fallback) }
+    }
+
+    LaunchedEffect(points, routeSamples, weakOnly, style) {
         if (!ready) return@LaunchedEffect
         val loadedStyle = style ?: return@LaunchedEffect
-        updateSources(loadedStyle, points, current, weakOnly)
+        updateRouteSources(loadedStyle, points, routeSamples, weakOnly)
+    }
+
+    LaunchedEffect(points.lastOrNull(), current, style) {
+        val loadedStyle = style ?: return@LaunchedEffect
+        updatePositionSources(loadedStyle, points.lastOrNull(), current)
     }
 
     LaunchedEffect(points, current, ready, follow) {
@@ -241,16 +284,18 @@ fun TelemetryMap(
     }
 
     // En el detalle: encuadrar toda la ruta. En vivo: España si aún no hay fix.
-    LaunchedEffect(ready, fitToRoute, recenterKey, points.size, points.firstOrNull()?.id) {
+    val fitRequest = Triple(recenterKey, routeSamples.size, routeSamples.firstOrNull()?.id)
+    LaunchedEffect(ready, fitToRoute, fitRequest) {
         if (!ready) return@LaunchedEffect
         val mapLibreMap = map ?: return@LaunchedEffect
-        if (fitToRoute && points.isNotEmpty()) {
-            val bounds = MapBounds.of(points)
+        if (fitToRoute && routeSamples.isNotEmpty() && fitRequest != lastFitRequest) {
+            val bounds = MapBounds.of(routeSamples)
             if (bounds != null) {
-                if (points.size == 1) {
+                lastFitRequest = fitRequest
+                if (routeSamples.size == 1) {
                     mapLibreMap.moveCamera(
                         CameraUpdateFactory.newLatLngZoom(
-                            LatLng(points.first().lat, points.first().lon),
+                            LatLng(routeSamples.first().lat, routeSamples.first().lon),
                             15.0,
                         ),
                     )
@@ -268,32 +313,33 @@ fun TelemetryMap(
                     )
                 }
             }
-        } else if (!fitToRoute && points.isEmpty() && current == null) {
+        } else if (!fitToRoute && !initialCameraApplied && points.isEmpty() && current == null) {
             mapLibreMap.moveCamera(
                 CameraUpdateFactory.newLatLngZoom(LatLng(40.0, -3.5), 5.5),
             )
         }
+        initialCameraApplied = true
     }
 
-    LaunchedEffect(ready, baseMapName) {
+    LaunchedEffect(style, baseMapName, vectorFailed) {
         if (!ready) return@LaunchedEffect
         val loadedStyle = style ?: return@LaunchedEffect
         loadedStyle.getLayer("streets-layer")?.setProperties(
             PropertyFactory.visibility(
-                if (baseMap == BaseMap.STREET) Property.VISIBLE else Property.NONE,
+                if (baseMap == BaseMap.STREET || vectorFailed) Property.VISIBLE else Property.NONE,
             ),
         )
         loadedStyle.getLayer("satellite-layer")?.setProperties(
             PropertyFactory.visibility(
-                if (baseMap == BaseMap.SATELLITE) Property.VISIBLE else Property.NONE,
+                if (baseMap == BaseMap.SATELLITE && !vectorFailed) Property.VISIBLE else Property.NONE,
             ),
         )
     }
 
-    LaunchedEffect(ready, showPoints) {
+    LaunchedEffect(style, showPoints, points.size) {
         if (!ready) return@LaunchedEffect
         style?.getLayer("samples-layer")?.setProperties(
-            PropertyFactory.visibility(if (showPoints) Property.VISIBLE else Property.NONE),
+            PropertyFactory.visibility(if (showPoints || points.size == 1) Property.VISIBLE else Property.NONE),
         )
     }
 
@@ -312,13 +358,13 @@ fun TelemetryMap(
 private fun QualityLegend(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = 2.dp,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = stringResource(R.string.map_legend_title),
@@ -460,10 +506,10 @@ private fun addSatelliteLayer(style: Style) {
     }
 }
 
-private fun updateSources(
+private fun updateRouteSources(
     style: Style,
     points: List<SampleEntity>,
-    current: MapPosition?,
+    routeSamples: List<SampleEntity>,
     weakOnly: Boolean,
 ) {
     val visiblePoints = if (weakOnly) {
@@ -482,23 +528,33 @@ private fun updateSources(
     style.getSourceAs<GeoJsonSource>("samples")
         ?.setGeoJson(FeatureCollection.fromFeatures(features))
 
-    val segmentFeatures = RouteSegments.build(points, weakOnly).map { segment ->
-        Feature.fromGeometry(
-            LineString.fromLngLats(
-                listOf(
-                    Point.fromLngLat(segment.fromLon, segment.fromLat),
-                    Point.fromLngLat(segment.toLon, segment.toLat),
-                ),
-            ),
-        ).apply {
-            addStringProperty("color", segment.color)
-            addBooleanProperty("weak", segment.weak)
-        }
+    val segmentFeatures = mutableListOf<Feature>()
+    val line = mutableListOf<Point>()
+    var lineColor = ""
+    fun finishLine() {
+        if (line.isEmpty()) return
+        segmentFeatures.add(
+            Feature.fromGeometry(LineString.fromLngLats(line.toList())).apply {
+                addStringProperty("color", lineColor)
+            },
+        )
+        line.clear()
     }
+    for (segment in RouteSegments.build(routeSamples, weakOnly)) {
+        val start = Point.fromLngLat(segment.fromLon, segment.fromLat)
+        if (segment.color != lineColor || line.lastOrNull() != start) {
+            finishLine()
+            lineColor = segment.color
+            line.add(start)
+        }
+        line.add(Point.fromLngLat(segment.toLon, segment.toLat))
+    }
+    finishLine()
     style.getSourceAs<GeoJsonSource>("route-segments")
         ?.setGeoJson(FeatureCollection.fromFeatures(segmentFeatures))
+}
 
-    val lastPoint = points.lastOrNull()
+private fun updatePositionSources(style: Style, lastPoint: SampleEntity?, current: MapPosition?) {
     val liveSegment = if (lastPoint != null && current != null) {
         val distance = Geo.distanceMeters(lastPoint.lat, lastPoint.lon, current.lat, current.lon)
         if (distance <= 300.0) {
@@ -540,3 +596,6 @@ private fun updateSources(
     style.getSourceAs<GeoJsonSource>("current")
         ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(currentFeature)))
 }
+
+private const val LOCAL_STYLE =
+    """{"version":8,"sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"#E8EEE9"}}]}"""

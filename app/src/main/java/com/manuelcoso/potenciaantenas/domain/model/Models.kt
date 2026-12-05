@@ -23,6 +23,7 @@ data class AppSettings(
     val minDistanceMeters: Int = 10,
     val simulationMode: Boolean = false,
     val preferredOperator: String = "Digi",
+    val allowOtherOperators: Boolean = true,
 )
 
 /** Información de una SIM activa. */
@@ -48,6 +49,7 @@ data class CellSnapshot(
     val arfcn: Int?,
     val band: String?,
     val isServing: Boolean,
+    val measuredAtElapsedMs: Long? = null,
 ) {
     val cellKey: String = "${networkType.name}:${pci ?: -1}:${arfcn ?: -1}"
 }

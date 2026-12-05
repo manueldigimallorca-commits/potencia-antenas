@@ -75,8 +75,8 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
 - Un `null` en RSRP es válido (celda sin datos) y debe mostrarse como "—".
 - 5G NSA puede no exponer `CellInfoNr` en algunos fabricantes; la app debe seguir
   funcionando mostrando LTE. No inventar datos.
-- La detección SA/NSA es heurística: NR + LTE presentes ⇒ NSA. Documentar la
-  limitación antes de cambiarla.
+- La detección SA/NSA es heurística. Una medición NR con una celda LTE registrada
+  de la misma SIM se etiqueta como NSA. Si se mide una celda LTE, se etiqueta LTE.
 - Dual-SIM: se elige la SIM preferida por `preferredOperator` ("Digi" por
   defecto) y, si no coincide, la celda más fuerte.
 
@@ -97,16 +97,16 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
 ## 7. Reglas de mapas y datos
 
 - Mapa base por defecto: **Esri World Street Map** (ráster, máx. zoom 19) en la
-  app, el HTML y el mapa estático. Se superpone a Liberty para mantener los
-  rótulos cuando se elige el satélite. El selector permite Calles / Mapa /
+  app, el HTML y el mapa estático. En la app, Calles arranca con un estilo local
+  y Satélite usa los rótulos de Liberty. El selector permite Calles / Mapa /
   Satélite.
 - **OpenFreeMap Liberty** (`https://tiles.openfreemap.org/styles/liberty`) queda
   como mapa vectorial opcional. Recuerda que sus teselas llegan a zoom 14; no es
   la opción para inspeccionar calles a zoom alto.
 - La ruta se dibuja con un **halo blanco** debajo de la línea coloreada para
   separarla de las carreteras de cualquier mapa.
-- Atribución visible obligatoria según el mapa base: "© Esri, HERE, Garmin ·
-  © OpenStreetMap" en Calles; "© OpenStreetMap · OpenFreeMap · OpenMapTiles" en
+- Atribución visible obligatoria según el mapa base: "© Esri, HERE, Garmin"
+  en Calles; "© OpenStreetMap · OpenFreeMap · OpenMapTiles" en
   Mapa; y "© Esri, Maxar · © OpenStreetMap · OpenFreeMap · OpenMapTiles" con
   satélite. Los textos están en `strings.xml` (`map_attribution_*`).
 - La pantalla de una sesión es **mapa a pantalla completa**: ruta coloreada,
@@ -135,6 +135,8 @@ exporta a CSV, GeoJSON, mapa HTML interactivo e informe PDF.
 - Tests obligatorios al tocar: umbrales, bandas, Geo, `SessionStats`,
   formateadores CSV/GeoJSON/HTML, `MapBounds` e informe interactivo.
 - No hay tests instrumentados en CI (no hay emulador ni hardware).
+- La guía de pruebas en móvil está en
+  [potencia-antenas-field-test](.opencode/skills/potencia-antenas-field-test/SKILL.md).
 - Antes de dar por terminado un cambio: `./gradlew testDebugUnitTest` en verde y
   `./gradlew assembleRelease` compila.
 

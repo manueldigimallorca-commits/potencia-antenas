@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
 import androidx.core.content.FileProvider
+import com.manuelcoso.potenciaantenas.BuildConfig
 import com.manuelcoso.potenciaantenas.data.analytics.SessionStats
 import com.manuelcoso.potenciaantenas.data.repository.SessionRepository
 import java.io.ByteArrayOutputStream
@@ -37,14 +38,16 @@ class ExportManager(
         val startedAt = session.startedAt
         val endedAt = session.endedAt ?: samples.lastOrNull()?.timestampMs ?: startedAt
         val stats = SessionStats.from(samples, startedAt, endedAt)
+        val simulated = samples.any { it.simulated }
 
         val directory = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(directory, fileName(session.name, startedAt, format))
 
-        val needsMap = format == ExportFormat.HTML ||
-            format == ExportFormat.PDF ||
-            format == ExportFormat.PNG
-        val mapImage = if (needsMap) mapRenderer.render(samples) else null
+        val mapImage = when (format) {
+            ExportFormat.PDF -> mapRenderer.render(samples, width = 1440, height = 1034)
+            ExportFormat.HTML, ExportFormat.PNG -> mapRenderer.render(samples)
+            ExportFormat.CSV, ExportFormat.GEOJSON -> null
+        }
 
         try {
             when (format) {
@@ -62,6 +65,8 @@ class ExportManager(
                         maplibreJs = maplibreJs,
                         maplibreCss = maplibreCss,
                         staticMapPngBase64 = mapImage?.bitmap?.toBase64Png(),
+                        staticMapCredit = mapImage?.credit,
+                        appVersion = BuildConfig.VERSION_NAME,
                     ),
                     Charsets.UTF_8,
                 )
@@ -70,6 +75,7 @@ class ExportManager(
                     session = session,
                     stats = stats,
                     mapImage = mapImage,
+                    simulated = simulated,
                     target = file,
                 )
 
@@ -77,6 +83,7 @@ class ExportManager(
                     session = session,
                     stats = stats,
                     mapImage = mapImage,
+                    simulated = simulated,
                     target = file,
                 )
             }

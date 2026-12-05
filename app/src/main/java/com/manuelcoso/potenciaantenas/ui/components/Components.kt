@@ -1,14 +1,24 @@
 package com.manuelcoso.potenciaantenas.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,9 +44,8 @@ fun SectionCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = MaterialTheme.shapes.large,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             if (title != null) {
@@ -49,6 +58,59 @@ fun SectionCard(
             }
             content()
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SignalReadout(rsrp: Int?, modifier: Modifier = Modifier) {
+    Column(modifier.padding(bottom = 8.dp)) {
+        Text(
+            stringResource(R.string.live_rsrp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = if (rsrp == null) "—" else stringResource(R.string.metric_dbm, rsrp),
+                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
+            RsrpBadge(rsrp, Modifier.align(Alignment.CenterVertically))
+        }
+    }
+}
+
+@Composable
+fun RouteFilters(
+    weakOnly: Boolean,
+    showPoints: Boolean,
+    onWeakOnlyChange: (Boolean) -> Unit,
+    onShowPointsChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        labelColor = MaterialTheme.colorScheme.onSurface,
+        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = weakOnly,
+            onClick = { onWeakOnlyChange(!weakOnly) },
+            label = { Text(stringResource(R.string.live_weak_only)) },
+            colors = colors,
+        )
+        FilterChip(
+            selected = showPoints,
+            onClick = { onShowPointsChange(!showPoints) },
+            label = { Text(stringResource(R.string.live_points)) },
+            colors = colors,
+        )
     }
 }
 
@@ -87,15 +149,10 @@ fun RsrpBadge(rsrp: Int?, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = rsrp?.let { "$it dBm" } ?: "—",
-                color = color,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Box(Modifier.size(8.dp).background(color, CircleShape))
             Text(
                 text = qualityLabel(SignalThresholds.qualityOf(rsrp)),
-                color = color,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelMedium,
             )
         }

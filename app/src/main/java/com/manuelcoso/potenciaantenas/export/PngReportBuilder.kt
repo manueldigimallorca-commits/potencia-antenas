@@ -8,16 +8,16 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import com.manuelcoso.potenciaantenas.BuildConfig
 import com.manuelcoso.potenciaantenas.data.analytics.SessionStats
 import com.manuelcoso.potenciaantenas.data.local.SessionEntity
-import com.manuelcoso.potenciaantenas.domain.SignalPalette
+import com.manuelcoso.potenciaantenas.design.BrandPalette
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Imagen PNG lista para WhatsApp: mapa estático, leyenda y resumen mínimo.
@@ -29,23 +29,24 @@ class PngReportBuilder {
         session: SessionEntity,
         stats: SessionStats?,
         mapImage: StaticMapRenderer.MapImage?,
+        simulated: Boolean,
         target: File,
     ) {
         val width = 1200
         val height = 1280
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.parseColor("#F7FAF7"))
+        canvas.drawColor(Color.parseColor(BrandPalette.PAPER))
 
-        val green = Color.parseColor("#0B6B4F")
-        val ink = Color.parseColor("#14211A")
-        val gray = Color.parseColor("#5B6B61")
+        val green = Color.parseColor(BrandPalette.ACCENT)
+        val ink = Color.parseColor(BrandPalette.INK)
+        val gray = Color.parseColor(BrandPalette.MUTED)
 
         canvas.drawText(
-            "POTENCIA ANTENAS · COBERTURA MÓVIL",
+            "Potencia Antenas · Cobertura móvil",
             40f,
             46f,
-            text(18f, green, bold = true),
+            text(24f, green, bold = true),
         )
         drawEllipsized(
             canvas = canvas,
@@ -55,14 +56,17 @@ class PngReportBuilder {
             maxWidth = 1120f,
             paint = text(40f, ink, bold = true),
         )
-        val date = DateTimeFormatter.ofPattern("dd MMM yyyy · HH:mm")
+        val date = DateTimeFormatter.ofPattern("dd MMM yyyy · HH:mm", ReportStyle.locale)
             .withZone(ZoneId.systemDefault())
             .format(Instant.ofEpochMilli(session.startedAt))
-        canvas.drawText(
-            "$date · ${session.operatorName ?: "—"}",
-            40f,
-            128f,
-            text(22f, gray),
+        val operators = stats?.operatorLabel(session.operatorName) ?: session.operatorName ?: "—"
+        drawEllipsized(
+            canvas = canvas,
+            text = "$date${if (simulated) " · Simulación" else ""} · $operators",
+            x = 40f,
+            y = 128f,
+            maxWidth = 1120f,
+            paint = text(22f, gray),
         )
 
         val mapRect = RectF(40f, 160f, 1160f, 860f)
@@ -70,14 +74,14 @@ class PngReportBuilder {
             drawMap(canvas, mapImage.bitmap, mapRect)
             drawEllipsized(
                 canvas = canvas,
-                text = attribution(mapImage),
+                text = mapImage.credit,
                 x = 40f,
                 y = 886f,
                 maxWidth = 1120f,
                 paint = text(15f, gray),
             )
         } else {
-            canvas.drawRoundRect(mapRect, 20f, 20f, fill(Color.parseColor("#E8EEE9")))
+            canvas.drawRoundRect(mapRect, 20f, 20f, fill(Color.parseColor(BrandPalette.TINT)))
             canvas.drawText(
                 "Mapa no disponible",
                 70f,
@@ -86,33 +90,27 @@ class PngReportBuilder {
             )
         }
 
-        canvas.drawText("CALIDAD", 40f, 942f, text(20f, green, bold = true))
-        val legend = listOf(
-            "Excelente (≥ −80)" to SignalPalette.EXCELLENT,
-            "Buena (−81 a −95)" to SignalPalette.GOOD,
-            "Regular (−96 a −110)" to SignalPalette.FAIR,
-            "Crítica (< −110)" to SignalPalette.CRITICAL,
-        )
-        legend.forEachIndexed { index, (label, hex) ->
+        canvas.drawText(ReportStyle.LEGEND_HEADING, 40f, 922f, text(24f, green, bold = true))
+        ReportStyle.legend.forEachIndexed { index, (label, hex) ->
             val column = index % 2
             val row = index / 2
             val x = 40f + column * 570f
-            val y = 986f + row * 44f
+            val y = 962f + row * 34f
             canvas.drawCircle(x + 8f, y - 7f, 8f, fill(Color.parseColor(hex)))
-            canvas.drawText(label, x + 28f, y, text(21f, ink))
+            canvas.drawText(label, x + 28f, y, text(24f, ink))
         }
 
         if (stats != null) {
-            canvas.drawText("RESUMEN", 40f, 1092f, text(20f, green, bold = true))
-            summary(canvas, 40f, 1120f, "MUESTRAS", stats.sampleCount.toString(), ink, gray)
-            summary(canvas, 440f, 1120f, "DISTANCIA", distance(stats.distanceMeters), ink, gray)
-            summary(canvas, 840f, 1120f, "DURACIÓN", duration(stats.durationMs), ink, gray)
+            canvas.drawText("Resumen", 40f, 1072f, text(24f, green, bold = true))
+            summary(canvas, 40f, 1090f, "Muestras", stats.sampleCount.toString(), ink, gray)
+            summary(canvas, 420f, 1090f, "Distancia", ReportStyle.distance(stats.distanceMeters), ink, gray)
+            summary(canvas, 800f, 1090f, "Duración", ReportStyle.duration(stats.durationMs), ink, gray)
         }
 
         val generated = LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
         canvas.drawText(
-            "Generado por Potencia Antenas · $generated",
+            "Potencia Antenas ${BuildConfig.VERSION_NAME} · $generated",
             40f,
             1238f,
             text(15f, gray),
@@ -126,8 +124,9 @@ class PngReportBuilder {
     }
 
     private fun summary(canvas: Canvas, x: Float, y: Float, label: String, value: String, ink: Int, gray: Int) {
-        canvas.drawText(label, x, y, text(16f, gray, bold = true))
-        drawEllipsized(canvas, value, x, y + 38f, 300f, text(30f, ink, bold = true))
+        canvas.drawRoundRect(x, y, x + 360f, y + 100f, 16f, 16f, fill(Color.parseColor(BrandPalette.TINT)))
+        canvas.drawText(label, x + 16f, y + 30f, text(21f, gray))
+        drawEllipsized(canvas, value, x + 16f, y + 72f, 328f, text(38f, ink, bold = true))
     }
 
     private fun drawMap(canvas: Canvas, source: Bitmap, dst: RectF) {
@@ -145,32 +144,6 @@ class PngReportBuilder {
         }
         canvas.drawBitmap(source, src, dst, Paint(Paint.FILTER_BITMAP_FLAG))
         canvas.restore()
-    }
-
-    private fun attribution(map: StaticMapRenderer.MapImage): String {
-        val base = "© Esri, HERE, Garmin · © OpenStreetMap"
-        val extras = map.attributions
-            .map { it.replace(Regex("<[^>]+>"), "").trim() }
-            .filter { it.isNotBlank() }
-            .distinct()
-        return if (extras.isEmpty()) base else "$base · ${extras.joinToString(" · ")}"
-    }
-
-    private fun distance(meters: Double): String = when {
-        meters < 1000.0 -> String.format(Locale.US, "%.0f m", meters)
-        else -> String.format(Locale.US, "%.1f km", meters / 1000.0)
-    }
-
-    private fun duration(durationMs: Long): String {
-        val seconds = (durationMs / 1000).coerceAtLeast(0)
-        val hours = seconds / 3600
-        val minutes = (seconds % 3600) / 60
-        val secs = seconds % 60
-        return if (hours > 0) {
-            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
-        } else {
-            String.format(Locale.US, "%02d:%02d", minutes, secs)
-        }
     }
 
     private fun drawEllipsized(

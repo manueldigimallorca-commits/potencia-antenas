@@ -17,6 +17,9 @@ data class LiveFix(
 
 data class TrackingStatus(
     val running: Boolean = false,
+    val starting: Boolean = false,
+    val saving: Boolean = false,
+    val errorMessage: Int? = null,
     val sessionId: Long? = null,
     val startedAt: Long? = null,
     val sampleCount: Int = 0,
@@ -40,7 +43,7 @@ object TrackingController {
         _status.update(transform)
     }
 
-    fun reset() {
-        _status.value = TrackingStatus()
+    fun dismissError(message: Int) {
+        update { if (it.errorMessage == message) it.copy(errorMessage = null) else it }
     }
 }

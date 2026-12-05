@@ -38,7 +38,13 @@ class StaticMapRenderer(private val context: Context) {
     data class MapImage(
         val bitmap: Bitmap,
         val attributions: List<String>,
-    )
+    ) {
+        val credit: String
+            get() = attributions.map { it.replace(Regex("<[^>]+>"), "").trim() }
+                .filter { it.isNotBlank() }
+                .distinctBy { it.removePrefix("©").trim() }
+                .joinToString(" · ")
+    }
 
     suspend fun render(
         samples: List<SampleEntity>,
@@ -55,6 +61,7 @@ class StaticMapRenderer(private val context: Context) {
             width = width,
             height = height,
             timeoutMs = SNAPSHOT_TIMEOUT_MS,
+            attribution = "© Esri, HERE, Garmin",
         ) ?: snapshot(
             samples = samples,
             bounds = bounds,
@@ -62,6 +69,7 @@ class StaticMapRenderer(private val context: Context) {
             width = width,
             height = height,
             timeoutMs = FALLBACK_TIMEOUT_MS,
+            attribution = "© Esri, Maxar",
         )
 
         return snapshot ?: schematic(samples, width, height)
@@ -74,6 +82,7 @@ class StaticMapRenderer(private val context: Context) {
         width: Int,
         height: Int,
         timeoutMs: Long,
+        attribution: String,
     ): MapImage? {
         return try {
             withTimeoutOrNull(timeoutMs) {
@@ -105,7 +114,7 @@ class StaticMapRenderer(private val context: Context) {
                             if (continuation.isActive) {
                                 continuation.resume(
                                     bitmap?.let {
-                                        MapImage(it, snapshot.attributions?.toList().orEmpty())
+                                        MapImage(it, listOf(attribution) + snapshot.attributions?.toList().orEmpty())
                                     },
                                 )
                             }

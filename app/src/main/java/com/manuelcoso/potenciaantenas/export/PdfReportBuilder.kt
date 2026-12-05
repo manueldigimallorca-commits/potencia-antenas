@@ -9,16 +9,16 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import com.manuelcoso.potenciaantenas.BuildConfig
 import com.manuelcoso.potenciaantenas.data.analytics.SessionStats
 import com.manuelcoso.potenciaantenas.data.local.SessionEntity
-import com.manuelcoso.potenciaantenas.domain.SignalPalette
+import com.manuelcoso.potenciaantenas.design.BrandPalette
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Informe PDF de una página: mapa estático + leyenda + resumen mínimo. */
 class PdfReportBuilder {
@@ -27,6 +27,7 @@ class PdfReportBuilder {
         session: SessionEntity,
         stats: SessionStats?,
         mapImage: StaticMapRenderer.MapImage?,
+        simulated: Boolean,
         target: File,
     ) {
         val document = PdfDocument()
@@ -37,15 +38,15 @@ class PdfReportBuilder {
             val canvas = page.canvas
             canvas.drawColor(Color.WHITE)
 
-            val green = Color.parseColor("#0B6B4F")
-            val ink = Color.parseColor("#14211A")
-            val gray = Color.parseColor("#5B6B61")
+            val green = Color.parseColor(BrandPalette.ACCENT)
+            val ink = Color.parseColor(BrandPalette.INK)
+            val gray = Color.parseColor(BrandPalette.MUTED)
 
             canvas.drawText(
-                "POTENCIA ANTENAS · INFORME DE COBERTURA",
+                "Potencia Antenas · Cobertura móvil",
                 MARGIN,
                 38f,
-                text(9f, green, bold = true),
+                text(11f, green, bold = true),
             )
             drawEllipsized(
                 canvas = canvas,
@@ -55,23 +56,26 @@ class PdfReportBuilder {
                 maxWidth = CONTENT_WIDTH,
                 paint = text(20f, ink, bold = true),
             )
-            val date = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            val date = DateTimeFormatter.ofPattern("dd MMM yyyy · HH:mm", ReportStyle.locale)
                 .withZone(ZoneId.systemDefault())
                 .format(Instant.ofEpochMilli(session.startedAt))
-            canvas.drawText(
-                "$date · ${session.operatorName ?: "—"}",
-                MARGIN,
-                86f,
-                text(9.5f, gray),
+            val operators = stats?.operatorLabel(session.operatorName) ?: session.operatorName ?: "—"
+            drawEllipsized(
+                canvas = canvas,
+                text = "$date${if (simulated) " · Simulación" else ""} · $operators",
+                x = MARGIN,
+                y = 86f,
+                maxWidth = CONTENT_WIDTH,
+                paint = text(9.5f, gray),
             )
 
             val mapTop = 104f
-            val mapHeight = 330f
+            val mapHeight = 370f
             if (mapImage != null) {
                 drawMap(canvas, mapImage.bitmap, MARGIN, mapTop, CONTENT_WIDTH, mapHeight)
                 drawEllipsized(
                     canvas = canvas,
-                    text = attribution(mapImage),
+                    text = mapImage.credit,
                     x = MARGIN,
                     y = mapTop + mapHeight + 13f,
                     maxWidth = CONTENT_WIDTH,
@@ -82,7 +86,7 @@ class PdfReportBuilder {
                     RectF(MARGIN, mapTop, MARGIN + CONTENT_WIDTH, mapTop + mapHeight),
                     10f,
                     10f,
-                    fill(Color.parseColor("#EEF2EE")),
+                    fill(Color.parseColor(BrandPalette.TINT)),
                 )
                 canvas.drawText(
                     "Mapa no disponible",
@@ -92,27 +96,20 @@ class PdfReportBuilder {
                 )
             }
 
-            canvas.drawText("CALIDAD", MARGIN, 478f, text(9f, green, bold = true))
-            val legend = listOf(
-                "Excelente (≥ −80)" to SignalPalette.EXCELLENT,
-                "Buena (−81 a −95)" to SignalPalette.GOOD,
-                "Regular (−96 a −110)" to SignalPalette.FAIR,
-                "Crítica (< −110)" to SignalPalette.CRITICAL,
-            )
-            legend.forEachIndexed { index, (label, hex) ->
-                val y = 500f + index * 21f
-                canvas.drawCircle(47f, y - 3f, 4.5f, fill(Color.parseColor(hex)))
-                canvas.drawText(label, 58f, y, text(9f, ink))
+            canvas.drawText(ReportStyle.LEGEND_HEADING, MARGIN, 514f, text(12f, green, bold = true))
+            ReportStyle.legend.forEachIndexed { index, (label, hex) ->
+                val x = MARGIN + (index % 2) * (CONTENT_WIDTH / 2)
+                val y = 537f + (index / 2) * 20f
+                canvas.drawCircle(x + 5f, y - 3f, 4.5f, fill(Color.parseColor(hex)))
+                canvas.drawText(label, x + 17f, y, text(10f, ink))
             }
-            canvas.drawCircle(47f, 584f, 4.5f, fill(Color.parseColor(SignalPalette.UNKNOWN)))
-            canvas.drawText("Sin datos", 58f, 587f, text(9f, gray))
 
             if (stats != null) {
-                canvas.drawText("RESUMEN", MARGIN, 620f, text(9f, green, bold = true))
-                val columns = listOf(40f, 211f, 382f)
-                stat(canvas, columns[0], 640f, "MUESTRAS", stats.sampleCount.toString(), ink, gray)
-                stat(canvas, columns[1], 640f, "DISTANCIA", distance(stats.distanceMeters), ink, gray)
-                stat(canvas, columns[2], 640f, "DURACIÓN", duration(stats.durationMs), ink, gray)
+                canvas.drawText("Resumen", MARGIN, 620f, text(12f, green, bold = true))
+                val columns = listOf(40f, 215f, 390f)
+                stat(canvas, columns[0], 632f, "Muestras", stats.sampleCount.toString(), ink, gray)
+                stat(canvas, columns[1], 632f, "Distancia", ReportStyle.distance(stats.distanceMeters), ink, gray)
+                stat(canvas, columns[2], 632f, "Duración", ReportStyle.duration(stats.durationMs), ink, gray)
             } else {
                 canvas.drawText("Esta sesión no tiene muestras.", MARGIN, 630f, text(11f, ink))
             }
@@ -120,7 +117,7 @@ class PdfReportBuilder {
             val generated = LocalDateTime.now()
                 .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
             canvas.drawText(
-                "Generado por Potencia Antenas · $generated",
+                "Potencia Antenas ${BuildConfig.VERSION_NAME} · $generated",
                 MARGIN,
                 PAGE_HEIGHT - 24f,
                 text(7.5f, gray),
@@ -135,8 +132,9 @@ class PdfReportBuilder {
     }
 
     private fun stat(canvas: Canvas, x: Float, y: Float, label: String, value: String, ink: Int, gray: Int) {
-        canvas.drawText(label, x, y, text(7.2f, gray, bold = true))
-        drawEllipsized(canvas, value, x, y + 17f, 165f, text(12.5f, ink, bold = true))
+        canvas.drawRoundRect(x, y, x + 165f, y + 57f, 8f, 8f, fill(Color.parseColor(BrandPalette.TINT)))
+        canvas.drawText(label, x + 12f, y + 19f, text(9.5f, gray))
+        drawEllipsized(canvas, value, x + 12f, y + 42f, 141f, text(17f, ink, bold = true))
     }
 
     private fun drawMap(canvas: Canvas, bitmap: Bitmap, left: Float, top: Float, width: Float, height: Float) {
@@ -156,32 +154,6 @@ class PdfReportBuilder {
         }
         canvas.drawBitmap(bitmap, src, dst, Paint(Paint.FILTER_BITMAP_FLAG))
         canvas.restore()
-    }
-
-    private fun attribution(map: StaticMapRenderer.MapImage): String {
-        val base = "© Esri, HERE, Garmin · © OpenStreetMap"
-        val extras = map.attributions
-            .map { it.replace(Regex("<[^>]+>"), "").trim() }
-            .filter { it.isNotBlank() }
-            .distinct()
-        return if (extras.isEmpty()) base else "$base · ${extras.joinToString(" · ")}"
-    }
-
-    private fun distance(meters: Double): String = when {
-        meters < 1000.0 -> String.format(Locale.US, "%.0f m", meters)
-        else -> String.format(Locale.US, "%.1f km", meters / 1000.0)
-    }
-
-    private fun duration(durationMs: Long): String {
-        val seconds = (durationMs / 1000).coerceAtLeast(0)
-        val hours = seconds / 3600
-        val minutes = (seconds % 3600) / 60
-        val secs = seconds % 60
-        return if (hours > 0) {
-            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
-        } else {
-            String.format(Locale.US, "%02d:%02d", minutes, secs)
-        }
     }
 
     private fun drawEllipsized(

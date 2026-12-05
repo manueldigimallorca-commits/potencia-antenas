@@ -49,15 +49,23 @@ interface SessionDao {
         lteSamples: Int,
     )
 
-    @Query("DELETE FROM sessions WHERE id = :id")
+    @Query("DELETE FROM sessions WHERE id = :id AND endedAt IS NOT NULL")
     suspend fun delete(id: Long)
 
-    @Query("DELETE FROM sessions")
-    suspend fun deleteAll()
+    @Query("DELETE FROM sessions WHERE endedAt IS NOT NULL")
+    suspend fun deleteClosedSessions()
 }
 
 @Dao
 interface SampleDao {
+    @Query(
+        """SELECT sessionId, MAX(simulated) = 1 AS simulated,
+           COUNT(DISTINCT NULLIF(TRIM(operator), '')) > 1 AS multipleOperators
+           FROM samples GROUP BY sessionId
+           HAVING MAX(simulated) = 1 OR COUNT(DISTINCT NULLIF(TRIM(operator), '')) > 1""",
+    )
+    fun observeSessionSampleFlags(): Flow<List<SessionSampleFlags>>
+
     @Insert
     suspend fun insert(sample: SampleEntity): Long
 
@@ -67,9 +75,12 @@ interface SampleDao {
     @Query("SELECT * FROM samples WHERE sessionId = :sessionId ORDER BY timestampMs ASC")
     suspend fun getBySession(sessionId: Long): List<SampleEntity>
 
-    @Query("DELETE FROM samples WHERE sessionId = :sessionId")
-    suspend fun deleteBySession(sessionId: Long)
-
     @Query("SELECT COUNT(*) FROM samples WHERE sessionId = :sessionId")
     suspend fun count(sessionId: Long): Int
 }
+
+data class SessionSampleFlags(
+    val sessionId: Long,
+    val simulated: Boolean,
+    val multipleOperators: Boolean,
+)

@@ -52,6 +52,49 @@ class InteractiveHtmlFormatterTest {
     }
 
     @Test
+    fun `presenta el resumen y la leyenda comun de los informes`() {
+        val html = InteractiveHtmlFormatter.build(
+            session = session,
+            stats = SessionStats.from(samples).copy(distanceMeters = 1_250.0, durationMs = 65_000),
+            samples = samples,
+            maplibreJs = "",
+            maplibreCss = "",
+        )
+        assertTrue(html.contains("1,3 km"))
+        assertTrue(html.contains("01:05"))
+        assertTrue(html.contains("Calidad · RSRP (dBm)"))
+        assertTrue(html.contains("Crítica (&lt; −110)"))
+    }
+
+    @Test
+    fun `muestra todos los operadores medidos aunque la sesion tenga un operador principal`() {
+        val mixed = listOf(samples[0], samples[1].copy(operator = "Otra red"))
+        val html = InteractiveHtmlFormatter.build(
+            session = session,
+            stats = SessionStats.from(mixed),
+            samples = mixed,
+            maplibreJs = "",
+            maplibreCss = "",
+        )
+        assertTrue(html.contains("Digi / Otra red"))
+    }
+
+    @Test
+    fun `identifica una simulacion y la version que genero el informe`() {
+        val simulated = samples.map { it.copy(simulated = true) }
+        val html = InteractiveHtmlFormatter.build(
+            session = session,
+            stats = SessionStats.from(simulated),
+            samples = simulated,
+            maplibreJs = "",
+            maplibreCss = "",
+            appVersion = "1.0.10",
+        )
+        assertTrue(html.contains("Digi · Simulación"))
+        assertTrue(html.contains("Potencia Antenas 1.0.10"))
+    }
+
+    @Test
     fun `incluye mapa interactivo y datos`() {
         val html = html()
         assertTrue(html.contains("/* maplibre-js */"))

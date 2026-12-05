@@ -51,6 +51,7 @@ fun SessionsScreen(
     onOpenSession: (Long) -> Unit,
 ) {
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
+    val sampleFlags by viewModel.sampleFlags.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<SessionEntity?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -75,6 +76,8 @@ fun SessionsScreen(
                 items(list, key = { it.id }) { session ->
                     SessionCard(
                         session = session,
+                        simulated = sampleFlags[session.id]?.simulated == true,
+                        multipleOperators = sampleFlags[session.id]?.multipleOperators == true,
                         onClick = { onOpenSession(session.id) },
                         onDelete = { pendingDelete = session },
                     )
@@ -126,13 +129,15 @@ private fun EmptySessions() {
 @Composable
 private fun SessionCard(
     session: SessionEntity,
+    simulated: Boolean,
+    multipleOperators: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = MaterialTheme.shapes.large,
     ) {
         Column(
             modifier = Modifier
@@ -151,8 +156,13 @@ private fun SessionCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "${formatSessionDate(session.startedAt)} · ${session.operatorName ?: "—"}" +
-                            if (session.isOpen) " · " + stringResource(R.string.live_running) else "",
+                        text = listOfNotNull(
+                            formatSessionDate(session.startedAt),
+                            if (multipleOperators) stringResource(R.string.session_multiple_operators)
+                            else session.operatorName,
+                            if (simulated) stringResource(R.string.session_simulated) else null,
+                            if (session.isOpen) stringResource(R.string.live_running) else null,
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

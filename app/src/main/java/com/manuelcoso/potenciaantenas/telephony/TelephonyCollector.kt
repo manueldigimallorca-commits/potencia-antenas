@@ -34,15 +34,16 @@ object CellInfoMapper {
             val earfcn = identity.earfcn
             CellSnapshot(
                 networkType = NetworkType.LTE,
-                rsrpDbm = (strength?.rsrp)?.valid(),
+                rsrpDbm = strength?.rsrp?.valid()?.takeIf { it < 0 },
                 rsrqDb = (strength?.rsrq)?.valid(),
                 sinrDb = null,
                 rssnrDb = (strength?.rssnr)?.valid(),
                 level = strength?.level,
                 pci = identity.pci.takeIf { it != UNAVAILABLE },
-                arfcn = earfcn.takeIf { it > 0 },
+                arfcn = earfcn.takeIf { it in 0 until UNAVAILABLE },
                 band = BandResolver.lteBand(earfcn),
                 isServing = info.isRegistered,
+                measuredAtElapsedMs = info.timestampMillis,
             )
         }
 
@@ -52,22 +53,23 @@ object CellInfoMapper {
             val nrarfcn = identity.nrarfcn
             CellSnapshot(
                 networkType = NetworkType.NR_SA,
-                rsrpDbm = (strength?.ssRsrp)?.valid(),
+                rsrpDbm = strength?.ssRsrp?.valid()?.takeIf { it < 0 },
                 rsrqDb = (strength?.ssRsrq)?.valid(),
                 sinrDb = (strength?.ssSinr)?.valid(),
                 rssnrDb = null,
                 level = strength?.level,
                 pci = identity.pci.takeIf { it != UNAVAILABLE },
-                arfcn = nrarfcn.takeIf { it > 0 },
+                arfcn = nrarfcn.takeIf { it in 0 until UNAVAILABLE },
                 band = BandResolver.nrBand(nrarfcn),
                 isServing = info.isRegistered,
+                measuredAtElapsedMs = info.timestampMillis,
             )
         }
 
         else -> null
     }
 
-    private fun Int.valid(): Int? = takeIf { it != UNAVAILABLE && it != 0 && it in -200..200 }
+    private fun Int.valid(): Int? = takeIf { it in -200..200 }
 }
 
 /** Lectura de una SIM concreta: celdas visibles y datos del operador. */
@@ -78,11 +80,20 @@ data class SimReading(
 
 /** Selecciona la celda servidora más relevante entre todas las SIM. */
 object CellSelector {
+    private const val MAX_CELL_AGE_MS = 30_000L
 
-    fun select(readings: List<SimReading>, preferredOperator: String): SelectedCell? {
-        if (readings.isEmpty()) return null
-
-        val candidates = readings.flatMap { reading ->
+    fun select(
+        readings: List<SimReading>,
+        preferredOperator: String,
+        nowElapsedMs: Long,
+        allowOtherOperators: Boolean = true,
+    ): SelectedCell? {
+        val currentReadings = readings.map { reading ->
+            reading.copy(cells = reading.cells.filter { cell ->
+                cell.measuredAtElapsedMs?.let { nowElapsedMs - it in 0L..MAX_CELL_AGE_MS } ?: true
+            })
+        }
+        val candidates = currentReadings.flatMap { reading ->
             reading.cells.filter { it.rsrpDbm != null }.map { reading.sim to it }
         }
         if (candidates.isEmpty()) return null
@@ -93,7 +104,7 @@ object CellSelector {
         } else {
             candidates.filter { (sim, _) ->
                 sim?.carrierName?.contains(pref, ignoreCase = true) == true
-            }.ifEmpty { candidates }
+            }.ifEmpty { if (allowOtherOperators) candidates else return null }
         }
 
         val (sim, cell) = preferred.maxByOrNull { (_, cell) ->
@@ -102,15 +113,15 @@ object CellSelector {
                 (cell.rsrpDbm ?: -200)
         } ?: return null
 
+        val sameSim = currentReadings.firstOrNull { it.sim?.subscriptionId == sim?.subscriptionId }
         val networkType = when {
-            preferred.any { (_, c) -> c.networkType != NetworkType.LTE } &&
-                preferred.any { (_, c) -> c.networkType == NetworkType.LTE } -> NetworkType.NR_NSA
-            cell.networkType != NetworkType.LTE -> NetworkType.NR_SA
-            else -> NetworkType.LTE
+            cell.networkType == NetworkType.LTE -> NetworkType.LTE
+            sameSim?.cells?.any { it.isServing && it.networkType == NetworkType.LTE } == true ->
+                NetworkType.NR_NSA
+            else -> NetworkType.NR_SA
         }
 
-        // La etiqueta de red describe la conexión completa (p. ej. NSA usa ancla LTE),
-        // no solo la celda elegida.
+        // La etiqueta y las métricas describen la misma celda medida.
         val normalized = cell.copy(networkType = networkType)
 
         return SelectedCell(sim = sim, cell = normalized, networkType = networkType)
@@ -133,11 +144,13 @@ class TelephonyCollector(private val context: Context) {
     private val subscriptionManager = context.getSystemService(SubscriptionManager::class.java)
     private val executor = ContextCompat.getMainExecutor(context)
     private val callbacks = mutableListOf<RegisteredCallback>()
+    private val latestReadings = linkedMapOf<Int?, SimReading>()
     private var listener: ((List<SimReading>) -> Unit)? = null
 
     private data class RegisteredCallback(
         val manager: TelephonyManager,
         val callback: TelephonyCallback,
+        val sim: SimInfo?,
     )
 
     fun activeSims(): List<SimInfo> {
@@ -163,49 +176,59 @@ class TelephonyCollector(private val context: Context) {
 
         val sims = activeSims()
         if (sims.isEmpty()) {
-            register(subscriptionId = 0, manager = telephonyManager, sim = null)
+            register(manager = telephonyManager, sim = null)
         } else {
             sims.forEach { sim ->
                 register(
-                    subscriptionId = sim.subscriptionId,
                     manager = telephonyManager.createForSubscriptionId(sim.subscriptionId),
                     sim = sim,
                 )
             }
         }
-        // Lectura inmediata para no esperar al primer callback.
-        val cells = CellInfoMapper.parse(readCells(telephonyManager))
-        if (cells.isNotEmpty()) listener?.invoke(listOf(SimReading(sims.firstOrNull(), cells)))
+        requestRefresh()
     }
 
-    private fun register(subscriptionId: Int, manager: TelephonyManager, sim: SimInfo?) {
-        val callback = object : TelephonyCallback(),
-            TelephonyCallback.CellInfoListener,
-            TelephonyCallback.SignalStrengthsListener {
-
+    @SuppressLint("MissingPermission")
+    private fun register(manager: TelephonyManager, sim: SimInfo?) {
+        val callback = object : TelephonyCallback(), TelephonyCallback.CellInfoListener {
             override fun onCellInfoChanged(cellInfo: MutableList<CellInfo>) {
-                emit(cellInfo, sim)
-            }
-            override fun onSignalStrengthsChanged(signalStrength: android.telephony.SignalStrength) {
-                // Algunos fabricantes solo refrescan CellInfo con este callback.
-                val cells = readCells(manager)
-                emit(cells, sim)
-            }
-
-            private fun emit(cells: List<CellInfo>, readingSim: SimInfo?) {
-                val snapshots = CellInfoMapper.parse(cells)
-                if (snapshots.isNotEmpty()) {
-                    listener?.invoke(listOf(SimReading(readingSim, snapshots)))
-                }
+                if (callbacks.any { it.callback === this }) publish(cellInfo, sim)
             }
         }
 
         try {
             manager.registerTelephonyCallback(executor, callback)
-            callbacks.add(RegisteredCallback(manager, callback))
+            callbacks.add(RegisteredCallback(manager, callback, sim))
         } catch (_: Exception) {
             // Dispositivo sin telefonía o restricción del fabricante.
+            return
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun requestRefresh() {
+        if (!hasLocationPermission()) return
+        callbacks.forEach { registered ->
+            runCatching {
+                registered.manager.requestCellInfoUpdate(executor, object : TelephonyManager.CellInfoCallback() {
+                    override fun onCellInfo(cellInfo: MutableList<CellInfo>) {
+                        if (registered in callbacks) publish(cellInfo, registered.sim, fromRefresh = true)
+                    }
+                })
+            }
+        }
+    }
+
+    private fun publish(cells: List<CellInfo>, sim: SimInfo?, fromRefresh: Boolean = false) {
+        val key = sim?.subscriptionId
+        val snapshots = CellInfoMapper.parse(cells)
+        if (fromRefresh) {
+            val requestedAt = snapshots.mapNotNull { it.measuredAtElapsedMs }.maxOrNull() ?: return
+            val cachedAt = latestReadings[key]?.cells?.mapNotNull { it.measuredAtElapsedMs }?.maxOrNull()
+            if (cachedAt != null && requestedAt <= cachedAt) return
+        }
+        latestReadings[key] = SimReading(sim, snapshots)
+        listener?.invoke(latestReadings.values.toList())
     }
 
     fun stop() {
@@ -215,18 +238,13 @@ class TelephonyCollector(private val context: Context) {
             }
         }
         callbacks.clear()
+        latestReadings.clear()
         listener = null
     }
 
     private fun hasLocationPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-
-    @SuppressLint("MissingPermission")
-    private fun readCells(manager: TelephonyManager): List<CellInfo> {
-        if (!hasLocationPermission()) return emptyList()
-        return runCatching { manager.allCellInfo.orEmpty() }.getOrDefault(emptyList())
-    }
 
     private fun hasPhonePermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) ==

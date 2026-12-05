@@ -23,6 +23,7 @@ class SettingsRepository(private val context: Context) {
         val minDistanceMeters = intPreferencesKey("min_distance_meters")
         val simulationMode = booleanPreferencesKey("simulation_mode")
         val preferredOperator = stringPreferencesKey("preferred_operator")
+        val allowOtherOperators = booleanPreferencesKey("allow_other_operators")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -33,6 +34,7 @@ class SettingsRepository(private val context: Context) {
                 minDistanceMeters = (prefs[Keys.minDistanceMeters] ?: 10).coerceIn(0, 100),
                 simulationMode = prefs[Keys.simulationMode] ?: false,
                 preferredOperator = prefs[Keys.preferredOperator] ?: "Digi",
+                allowOtherOperators = prefs[Keys.allowOtherOperators] ?: true,
             )
         }
 
@@ -50,5 +52,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setPreferredOperator(value: String) {
         context.settingsDataStore.edit { it[Keys.preferredOperator] = value.trim() }
+    }
+
+    suspend fun setAllowOtherOperators(value: Boolean) {
+        context.settingsDataStore.edit { it[Keys.allowOtherOperators] = value }
     }
 }

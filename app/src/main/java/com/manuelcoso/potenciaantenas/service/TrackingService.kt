@@ -14,9 +14,11 @@ import android.graphics.drawable.Icon
 import android.location.Location
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.manuelcoso.potenciaantenas.MainActivity
+import com.manuelcoso.potenciaantenas.AppContainer
 import com.manuelcoso.potenciaantenas.PotenciaAntenasApp
 import com.manuelcoso.potenciaantenas.R
 import com.manuelcoso.potenciaantenas.data.local.SampleEntity
@@ -33,8 +35,10 @@ import com.manuelcoso.potenciaantenas.telephony.TelephonyCollector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
@@ -48,6 +52,7 @@ class TrackingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var container: AppContainer
     private lateinit var repository: com.manuelcoso.potenciaantenas.data.repository.SessionRepository
     private lateinit var locationTracker: LocationTracker
     private val telephony = mutableMapOf<String, TelephonyCollector>()
@@ -60,16 +65,20 @@ class TrackingService : Service() {
     private var distanceMeters = 0.0
     private var startedAt = 0L
     private var lastSample: SampleEntity? = null
+    private var lastQueuedSample: SampleEntity? = null
+    private val pendingSamples = Channel<SampleEntity>(Channel.UNLIMITED)
+    private var startJob: Job? = null
+    private var writerJob: Job? = null
     private var simulationJob: Job? = null
     private var lastNotificationAt = 0L
-    private var lastOperator: String? = null
     private var stopping = false
 
     override fun onCreate() {
         super.onCreate()
         val app = application as PotenciaAntenasApp
-        settingsRepository = app.container.settingsRepository
-        repository = app.container.sessionRepository
+        container = app.container
+        settingsRepository = container.settingsRepository
+        repository = container.sessionRepository
         locationTracker = LocationTracker(this)
         createNotificationChannel()
     }
@@ -88,23 +97,36 @@ class TrackingService : Service() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            stopSelf()
+            failStart()
             return
         }
 
         running = true
         stopping = false
         if (!startForegroundCompat(buildNotification(getString(R.string.notif_waiting)))) {
-            running = false
-            stopSelf()
+            failStart()
             return
         }
 
-        scope.launch {
-            settings = settingsRepository.settings.first()
-            startedAt = System.currentTimeMillis()
-            sessionId = repository.createSession(defaultSessionName(startedAt), startedAt)
+        TrackingController.update { TrackingStatus(starting = true) }
+        startJob = scope.launch {
+            try {
+                container.recoverSessions()
+                if (!running) return@launch
+                settings = settingsRepository.settings.first()
+                startedAt = System.currentTimeMillis()
+                sessionId = repository.createSession(defaultSessionName(startedAt), startedAt)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failStart()
+                return@launch
+            }
+            if (!running) return@launch
 
+            writerJob = scope.launch {
+                for (sample in pendingSamples) persistSample(sample)
+            }
             TrackingController.update {
                 TrackingStatus(
                     running = true,
@@ -123,6 +145,12 @@ class TrackingService : Service() {
         }
     }
 
+    private fun failStart() {
+        running = false
+        TrackingController.update { TrackingStatus(errorMessage = R.string.live_start_error) }
+        stopSelf()
+    }
+
     private fun startRealSensors() {
         val started = locationTracker.start(
             minTimeMs = settings.intervalSeconds * 1000L,
@@ -136,7 +164,6 @@ class TrackingService : Service() {
         val collector = TelephonyCollector(this)
         collector.start { updated ->
             readings = updated
-            lastOperator = updated.firstNotNullOfOrNull { it.sim?.carrierName }
         }
         telephony["main"] = collector
     }
@@ -196,7 +223,12 @@ class TrackingService : Service() {
                 waitingForFix = false,
             )
         }
-        val selected = CellSelector.select(readings, settings.preferredOperator)
+        val selected = CellSelector.select(
+            readings = readings,
+            preferredOperator = settings.preferredOperator,
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+            allowOtherOperators = settings.allowOtherOperators,
+        )
         acceptSample(
             lat = location.latitude,
             lon = location.longitude,
@@ -229,7 +261,7 @@ class TrackingService : Service() {
         val id = sessionId ?: return
         if (!Geo.isValid(lat, lon)) return
 
-        val previous = lastSample
+        val previous = lastQueuedSample
         val segment = previous?.let { Geo.distanceMeters(it.lat, it.lon, lat, lon) } ?: 0.0
         val elapsed = previous?.let { timestamp - it.timestampMs } ?: Long.MAX_VALUE
         val minDistance = settings.minDistanceMeters.toDouble()
@@ -244,7 +276,7 @@ class TrackingService : Service() {
             lon = lon,
             accuracyM = accuracy,
             speedMps = speed,
-            operator = operator ?: lastOperator,
+            operator = operator,
             simSlot = simSlot,
             networkType = (cell?.networkType ?: NetworkType.UNKNOWN).name,
             rsrpDbm = cell?.rsrpDbm,
@@ -255,11 +287,25 @@ class TrackingService : Service() {
             pci = cell?.pci,
             arfcn = cell?.arfcn,
             band = cell?.band,
-            isServing = cell?.isServing ?: true,
+            isServing = cell?.isServing ?: false,
             simulated = simulated,
         )
 
-        distanceMeters += segment
+        if (pendingSamples.trySend(entity).isSuccess) lastQueuedSample = entity
+    }
+
+    private suspend fun persistSample(entity: SampleEntity) {
+        try {
+            repository.addSample(entity)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            TrackingController.update { it.copy(errorMessage = R.string.live_save_error) }
+            return
+        }
+        lastSample?.let { previous ->
+            distanceMeters += Geo.distanceMeters(previous.lat, previous.lon, entity.lat, entity.lon)
+        }
         sampleCount += 1
         lastSample = entity
 
@@ -273,12 +319,13 @@ class TrackingService : Service() {
             )
         }
 
-        val snapshotCount = sampleCount
-        val snapshotDistance = distanceMeters
-        scope.launch(Dispatchers.IO) {
-            runCatching { repository.addSample(entity) }
-            if (snapshotCount % 5 == 0) {
-                runCatching { repository.updateCounters(id, snapshotCount, snapshotDistance) }
+        if (sampleCount % 5 == 0) {
+            try {
+                repository.updateCounters(entity.sessionId, sampleCount, distanceMeters)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // El cierre vuelve a calcular los contadores desde las muestras.
             }
         }
 
@@ -312,7 +359,7 @@ class TrackingService : Service() {
 
     private fun updateNotification(text: String) {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_ID, buildNotification(text))
+        runCatching { manager.notify(NOTIFICATION_ID, buildNotification(text)) }
     }
 
     private fun buildNotification(text: String): Notification {
@@ -368,27 +415,30 @@ class TrackingService : Service() {
         }
         stopping = true
         running = false
+        TrackingController.update { it.copy(starting = false, saving = true) }
         simulationJob?.cancel()
         simulationJob = null
         locationTracker.stop()
         telephony.values.forEach { it.stop() }
         telephony.clear()
 
-        val id = sessionId
-        val finishedSamples = sampleCount
-        val finishedDistance = distanceMeters
+        pendingSamples.close()
         val finishedAt = System.currentTimeMillis()
 
         scope.launch {
-            if (id != null) {
-                if (finishedSamples > 0) {
-                    repository.updateCounters(id, finishedSamples, finishedDistance)
-                }
-                repository.finishSession(id, finishedAt)
+            try {
+                startJob?.join()
+                writerJob?.join()
+                sessionId?.let { repository.finishSession(it, finishedAt.coerceAtLeast(startedAt)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                TrackingController.update { it.copy(errorMessage = R.string.live_finish_error) }
+            } finally {
+                TrackingController.update { TrackingStatus(errorMessage = it.errorMessage) }
+                ServiceCompat.stopForeground(this@TrackingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                stopSelf()
             }
-            TrackingController.reset()
-            ServiceCompat.stopForeground(this@TrackingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf()
         }
     }
 

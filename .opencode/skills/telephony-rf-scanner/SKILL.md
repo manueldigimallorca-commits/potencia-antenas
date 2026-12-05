@@ -9,8 +9,9 @@ description: Cómo leer celdas LTE/5G, RSRP/RSRQ/SINR, bandas y Dual-SIM con Tel
 
 - `TelephonyManager.registerTelephonyCallback(executor, callback)` (API 31+).
 - `TelephonyCallback.CellInfoListener` para la lista de celdas.
-- `TelephonyCallback.SignalStrengthsListener` como refresco alternativo: algunos
-  OEM solo actualizan `allCellInfo` con este callback.
+- `requestCellInfoUpdate` una vez al registrar cada suscripción para solicitar
+  su lectura inicial. `allCellInfo` reúne datos de varias radios y no sirve
+  para atribuir una medición a una SIM concreta.
 - `TelephonyManager.createForSubscriptionId(id)` para leer cada SIM.
 - `SubscriptionManager.activeSubscriptionInfoList` para slot y operador.
 
@@ -33,20 +34,23 @@ Archivos: `telephony/TelephonyCollector.kt`, `domain/BandResolver.kt`.
 
 ## Selección de celda
 
-`CellSelector.select(readings, preferredOperator)`:
+`CellSelector.select(readings, preferredOperator, nowElapsedMs)`:
 
-1. Filtra celdas con RSRP.
+1. Reúne las lecturas por SIM y filtra celdas con RSRP cuya medición del módem
+   tenga como máximo 30 segundos.
 2. Si `preferredOperator` no está vacío, prioriza lecturas cuya SIM lo contenga
-   (case-insensitive). Si ninguna coincide, usa todas.
+   (case-insensitive). Si ninguna coincide, usa todas cuando está activado
+   «Permitir otros operadores». En modo exclusivo se conserva la posición sin
+   atribuirle una lectura de otra red.
 3. Puntúa: registrada (+100), NR (+20), RSRP. Elige el máximo.
-4. Tipo de red: NR + LTE presentes ⇒ `NR_NSA`; solo NR ⇒ `NR_SA`; solo LTE ⇒
-   `LTE`.
+4. Una celda LTE se etiqueta `LTE`. Si se mide NR con LTE registrada en la misma
+   SIM, se etiqueta `NR_NSA`. Las demás lecturas NR se etiquetan `NR_SA`.
 
 ## Pitfalls
 
 - `CellInfoNr` puede venir vacío en NSA según fabricante. **No es un bug de la
   app**; mostrar LTE y no inventar métricas.
-- `allCellInfo` requiere `ACCESS_FINE_LOCATION`; sin permiso devuelve null.
+- La lectura por suscripción requiere `ACCESS_FINE_LOCATION`.
 - En Dual-SIM algunos móviles devuelven todas las celdas en cada callback:
   deduplicar por `cellKey` si se añaden vecinas.
 - `TelephonyCallback` debe desregistrarse en `stop()`; guardar la instancia.

@@ -20,6 +20,8 @@ genera el APK firmado y lo deja en una URL fija de Releases.
   opcionales y selector **Calles / Mapa / Satélite**. Las calles detalladas de
   Esri vienen activadas por defecto para ver bien las vías al ampliar.
 - **Dual-SIM**: prioriza la SIM cuyo operador contenga "Digi" (configurable).
+  Para medir exclusivamente un operador, selecciónalo y desactiva «Permitir
+  otros operadores». Una sesión mixta indica los operadores realmente medidos.
 - **Historial de rutas** con distancia y duración; al abrir una sesión ves el
   mapa a pantalla completa. La imagen PNG y el PDF son minimalistas; los datos
   completos quedan en CSV/GeoJSON.
@@ -28,6 +30,8 @@ genera el APK firmado y lo deja en una URL fija de Releases.
   los porcentajes y tablas no se muestran ahí.
 - **Modo simulación**: ruta ficticia alrededor de tu última ubicación para
   probar sin moverte y en cualquier lugar.
+- **Medición puntual**: lectura en directo en un local o desde un punto fijo.
+  La prueba de 30 segundos resume las lecturas nuevas por SIM y tecnología.
 
 Escala RSRP:
 
@@ -83,12 +87,18 @@ Resumen:
    notificaciones.
 2. En **Ajustes** revisa intervalo (2 s), distancia (10 m), operador preferido
    ("Digi") y, si quieres probar, activa **Modo simulación**.
-3. En **Mapa en vivo** pulsa **Iniciar grabación** y empieza a conducir.
+3. En **Mapa en vivo** pulsa **Grabar ruta** y empieza a conducir.
 4. Al terminar, pulsa **Detener**. La ruta aparece en **Sesiones**.
 5. Abre una sesión para ver el **mapa a pantalla completa** con la ruta
    coloreada, la leyenda y los filtros para localizar calles y zonas con mala
    cobertura. El icono **Compartir** genera una **imagen PNG** lista para
    WhatsApp; el menú permite PDF, HTML, CSV y GeoJSON.
+
+Para comprobar un punto fijo, abre **Medir señal** desde el mapa. Verás el
+operador, la tecnología, la banda y las métricas que Android exponga. Puedes
+medir durante 30 segundos y compartir la mediana, la peor lectura y el número
+de lecturas nuevas. La prueba usa el operador configurado en Ajustes y se
+interrumpe al salir de la pantalla. No crea una sesión ni guarda ubicación.
 
 Consejos:
 
@@ -137,6 +147,8 @@ $env:ANDROID_HOME = "C:\ruta\al\android-sdk"
 
 Documentación para agentes:
 
+- [Guía visual de la app y los informes](docs/DISENO.md).
+
 - [`AGENTS.md`](AGENTS.md) — constitución y reglas.
 - [`.opencode/skills/`](.opencode/skills) — skills de telefonía, ubicación,
   mapas/almacenamiento y CI/CD.
@@ -150,7 +162,9 @@ Documentación para agentes:
   satélite Esri). Los datos se graban igualmente sin conexión.
 - No se descargan mapas offline en masa; MapLibre cachea solo lo visitado.
 - El APK se actualiza manualmente desde Releases; Play Protect avisará.
-- La detección SA/NSA es heurística (NR + LTE ⇒ NSA).
+- La detección SA/NSA es heurística. Una medición NR con LTE registrada en la
+  misma SIM se etiqueta como NSA. Las mediciones de una celda LTE se muestran
+  como LTE.
 
 ## Estructura
 
